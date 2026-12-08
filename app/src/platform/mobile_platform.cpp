@@ -15,6 +15,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#if defined(PLATFORM_IOS)
+// VideoToolbox's own declaration, written here: its header would bring
+// CoreFoundation's global names next to Borealis's.
+extern "C" unsigned char VTIsHardwareDecodeSupported(uint32_t codec_type);
+#endif
+
 namespace nxnow::mobile
 {
 
@@ -67,6 +73,12 @@ SDL_Window* Window()
     return video ? video->getSDLWindow() : nullptr;
 }
 } // namespace
+
+bool IsTelevision()
+{
+    static const bool television = SDL_IsTV();
+    return television;
+}
 
 bool StartTextInput()
 {
@@ -204,6 +216,33 @@ void SetAvoidNotch(bool avoid)
     ApplySafeArea();
 }
 
+} // namespace nxnow::mobile
+
+namespace nxnow::mobile
+{
+bool DecodesInHardware(video::VideoCodec codec)
+{
+#if defined(PLATFORM_IOS)
+    const auto four_cc = [](char a, char b, char c, char d) {
+        return (static_cast<uint32_t>(static_cast<unsigned char>(a)) << 24) |
+               (static_cast<uint32_t>(static_cast<unsigned char>(b)) << 16) |
+               (static_cast<uint32_t>(static_cast<unsigned char>(c)) << 8) |
+               static_cast<uint32_t>(static_cast<unsigned char>(d));
+    };
+    switch (codec) {
+        case video::VideoCodec::AV1:
+            return VTIsHardwareDecodeSupported(four_cc('a', 'v', '0', '1')) != 0;
+        case video::VideoCodec::H265:
+            return VTIsHardwareDecodeSupported(four_cc('h', 'v', 'c', '1')) != 0;
+        case video::VideoCodec::H264:
+            break;
+    }
+    return true;
+#else
+    // Android keeps H.264 until its decoders are wired for the others.
+    return codec == video::VideoCodec::H264;
+#endif
+}
 } // namespace nxnow::mobile
 
 #endif

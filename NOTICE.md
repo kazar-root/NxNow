@@ -21,8 +21,8 @@ La version Switch 2 (`NxNow-Switch2.nro`) utilise libounce, OunceVK, SDL3 et nan
 à la place de libnx et deko3d ; son rendu vidéo Vulkan est adapté de Moonlight-Switch
 (XITRIX, GPL-3.0). Voir la section « Version Switch 2 » de `docs/DEPENDENCIES.md`.
 
-La version iPhone et iPad (et la future version Android) utilise SDL3, OpenGL ES et libromfs (MIT) à la
-place de libnx et deko3d, et la liste de certificats de Mozilla (MPL-2.0,
+Les versions iPhone, iPad et Android utilisent SDL3, OpenGL ES et libromfs (MIT) à la
+place de libnx et deko3d, FFmpeg sans `--enable-gpl` (LGPL-2.1-or-later), et la liste de certificats de Mozilla (MPL-2.0,
 `third_party/mobile/`). Leur manette tactile (`app/src/input/touch_gamepad.*` et
 `touch_pad_paint.hpp`) vient de LunaONE (KazaR-RooT, GPL-3.0-only) : ces versions sont
 distribuées sous GPL-3.0 (`licenses/GPL-3.0.txt`), le reste du code source restant sous

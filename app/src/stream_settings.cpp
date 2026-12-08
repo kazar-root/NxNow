@@ -109,8 +109,13 @@ StreamSettings Sanitize(StreamSettings settings)
     if (settings.bitrate_kbps <= 0)
         settings.bitrate_kbps = defaults.bitrate_kbps;
 
+#if defined(PLATFORM_IOS)
+    if (settings.codec != "AV1" && settings.codec != "H265" && settings.codec != "H264")
+        settings.codec = defaults.codec;
+#else
     if (settings.codec != "H264")
         settings.codec = "H264";
+#endif
 
     if (server_location::IsAutomatic(settings.region))
         settings.region = "Auto";
@@ -122,7 +127,11 @@ StreamSettings Sanitize(StreamSettings settings)
             settings.region = "Auto";
     }
 
+#if defined(NXNOW_MOBILE)
+    settings.audio_volume = std::max(25, std::min(200, settings.audio_volume));
+#else
     settings.audio_volume = std::max(800, std::min(1600, settings.audio_volume));
+#endif
     settings.audio_buffer_ms = std::max(30, std::min(100, settings.audio_buffer_ms));
     if (settings.video_backend != "Auto" && settings.video_backend != "NVDEC" &&
         settings.video_backend != "Software")
@@ -277,9 +286,20 @@ StreamSettings LoadStreamSettings()
     settings.fps          = JsonInt(root.get(), "fps", settings.fps);
     settings.bitrate_kbps = JsonInt(root.get(), "bitrate_kbps", settings.bitrate_kbps);
     settings.codec        = JsonField(root.get(), "codec", settings.codec);
+#if defined(PLATFORM_IOS)
+    // Earlier builds could only store H264: start from the new default once.
+    if (JsonInt(root.get(), "video_codec_version", 0) < 1)
+        settings.codec = StreamSettings {}.codec;
+#endif
     settings.region       = JsonField(root.get(), "region", settings.region);
     settings.audio_enabled = JsonBool(root.get(), "audio_enabled", settings.audio_enabled);
     settings.audio_volume = JsonInt(root.get(), "audio_volume", settings.audio_volume);
+#if defined(NXNOW_MOBILE)
+    // Phones decode Opus at full scale: the volume is a plain percentage.
+    // Earlier builds stored the Switch's 8x-16x boost, far too loud here.
+    if (JsonInt(root.get(), "audio_volume_scale_version", 0) < 1)
+        settings.audio_volume = 100;
+#else
     const int gain_version = JsonInt(root.get(), "audio_gain_version", 0);
     // The old 25-150% scale only reached +3.5 dB. Preserve its relative
     // position while migrating to the useful 1x-8x boost range.
@@ -289,6 +309,7 @@ StreamSettings LoadStreamSettings()
     // unusually quiet. The previous 6x default becomes the new 12x default.
     if (gain_version < 4 && settings.audio_volume > 0 && settings.audio_volume <= 800)
         settings.audio_volume = std::max(800, std::min(1600, settings.audio_volume * 2));
+#endif
     settings.audio_buffer_ms = JsonInt(root.get(), "audio_buffer_ms", settings.audio_buffer_ms);
     settings.microphone_enabled = JsonBool(
         root.get(), "microphone_enabled", settings.microphone_enabled);
@@ -404,6 +425,10 @@ bool SaveStreamSettings(const StreamSettings& settings)
         root.get(), "queue_notify_threshold", json_integer(clean.queue_notify_threshold));
 #if defined(NXNOW_MOBILE)
     json_object_set_new(root.get(), "mobile_profile_version", json_integer(1));
+    json_object_set_new(root.get(), "audio_volume_scale_version", json_integer(1));
+#if defined(PLATFORM_IOS)
+    json_object_set_new(root.get(), "video_codec_version", json_integer(1));
+#endif
 #endif
     json_object_set_new(root.get(), "touch_controls", json_boolean(clean.touch_controls));
     json_object_set_new(root.get(), "virtual_keyboard", json_boolean(clean.virtual_keyboard));

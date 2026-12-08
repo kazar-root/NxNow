@@ -1,3 +1,6 @@
+#if defined(NXNOW_MOBILE)
+#include "platform/mobile_platform.hpp"
+#endif
 #include "StreamView.hpp"
 #include "input/TouchMapping.hpp"
 #include "main_activity.hpp"
@@ -78,7 +81,13 @@ StreamView::StreamView(
     physical_keyboard_delivery_ = nxnow::input::PhysicalKeyboardDelivery(keyboard_layout_);
     debug_diagnostics_ = stream_settings.debug_diagnostics;
     stats_overlay_enabled_ = stream_settings.stats_overlay_enabled;
+#if defined(PLATFORM_IOS)
+    // The codec actually streamed: the next one down if this device lacks it.
+    stream_codec_ = nxnow::video::VideoCodecLabel(nxnow::video::ResolveVideoCodec(
+        nxnow::video::ParseVideoCodec(stream_settings.codec), nxnow::mobile::DecodesInHardware));
+#else
     stream_codec_ = stream_settings.codec;
+#endif
     stream_region_ = stream_settings.region;
     is_wow_session_ = nxnow::input::IsWorldOfWarcraft(game_title_);
     controller_layout_ = nxnow::input::ControllerLayoutForGame(game_title_, stream_settings.controller_layout);
@@ -435,6 +444,11 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
             mouse_escape_until_ = input_now + std::chrono::milliseconds(120);
         if (escape_companion || keyboard_owned_input) mouse_escape_until_ = {};
         const bool escape_pulse = input_now < intro_escape_until_ || input_now < mouse_escape_until_;
+#ifdef NXNOW_MOBILE
+        // View or Menu kept from the game by the stats chord alone.
+        const bool chord_holds_back = shortcut.capture && !keyboard_owned_input && !intro.capture &&
+            !keyboard_release_guard_;
+#endif
         keyboard_owned_input = keyboard_owned_input || shortcut.capture || intro.capture;
         const auto mouse = UpdateLauncherMouse(!keyboard_owned_input, input_now);
         keyboard_owned_input = keyboard_owned_input || keyboard_release_guard_;
@@ -444,6 +458,10 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         UpdateGameplayInputCapture(keyboard_owned_input || mouse.capture || launcher_release_pending, input_now);
         if (!keyboard_owned_input && !mouse.capture && !launcher_release_pending)
             ObserveControllerSystemButtons(input_now);
+#ifdef NXNOW_MOBILE
+        ReplayShortcutTaps(minus_down && plus_down_for_overlay, chord_holds_back,
+            !keyboard_owned_input && !mouse.capture && !launcher_release_pending, input_now);
+#endif
 
         if (!keyboard_owned_input) {
         

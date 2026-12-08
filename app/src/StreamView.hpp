@@ -32,6 +32,7 @@
 #include <switch.h>
 #endif
 #ifdef NXNOW_MOBILE
+#include "input/shortcut_tap_replay_policy.hpp"
 #include "input/touch_gamepad.hpp"
 #include <map>
 #include <set>
@@ -154,6 +155,9 @@ private:
     static void MergeControllerState(brls::ControllerState& into, const brls::ControllerState& other);
     bool TouchOwnsFinger(int finger) const { return touch_pad_fingers_.count(finger) != 0; }
     void ReadMobileKeyboard();
+    // Hands the game the View and Menu taps the stats chord held back.
+    void ReplayShortcutTaps(bool chord, bool held_back, bool game_gets_buttons,
+                            std::chrono::steady_clock::time_point now);
 #endif
 #ifdef __SWITCH__
     static void KeyboardChangedCallback(const char* text, SwkbdChangedStringArg* arg);
@@ -287,9 +291,13 @@ private:
     // Shown unless the player hid it for this game.
     bool touch_pad_wanted_ = true;
     bool touch_controller_in_hand_ = false;
+    // Mouse mode chosen by NxNow because no controller was in hand: it gives
+    // way to the controller if one connects, unless the player chose a mode.
+    bool touch_mouse_by_default_ = false;
     bool touch_keyboard_requested_ = false;
     // View and Menu held together on screen: since when (exit chord).
     std::chrono::steady_clock::time_point touch_view_menu_since_ {};
+    std::array<nxnow::input::ShortcutTapReplay, nxnow::input::kRemoteControllerCount> shortcut_tap_replay_ {};
     std::chrono::steady_clock::time_point touch_started_at_ {};
     bool mobile_events_subscribed_ = false;
     brls::Event<SDL_Event*>::Subscription mobile_event_subscription_ {};

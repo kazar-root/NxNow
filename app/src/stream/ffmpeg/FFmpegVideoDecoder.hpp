@@ -17,6 +17,10 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     VideoDecodeStats* video_decode_stats() override;
     bool uses_hardware_frames() const override { return m_uses_hardware_frames; }
     uint64_t decoded_frame_count() const { return m_frames_out; }
+    // iPhone and iPad: VideoToolbox was asked for, and whether the last
+    // picture really came out of it (FFmpeg falls back to software alone).
+    bool uses_videotoolbox() const { return m_videotoolbox; }
+    const char* last_frame_source() const { return m_last_frame_hardware ? "videotoolbox" : "software"; }
 
   private:
     std::string image_quality_mode_;
@@ -44,4 +48,6 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
 
     AVFrame* m_frame = nullptr;
     bool m_uses_hardware_frames = false;
+    bool m_videotoolbox = false;
+    bool m_last_frame_hardware = false;
 };

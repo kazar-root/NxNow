@@ -242,8 +242,9 @@ GameDetailView::GameDetailView(const GfnClient& client, GameDetailData data, boo
         actions->addView(remove_library_button_);
     }
 
-#if !defined(__SWITCH2__)
-    // Not on Switch 2: installing a HOME shortcut needs Atmosphère's signature patches.
+#if defined(__SWITCH__) && !defined(__SWITCH2__)
+    // Switch only: the HOME menu is a Switch feature. Not on Switch 2: installing a HOME
+    // shortcut needs Atmosphère's signature patches.
     auto* shortcut_button = new ui::ActionRow(Tr("Create Switch shortcut"), Tr("HOME screen"),
         [this](brls::View*) {
             CreateSwitchShortcut();
@@ -298,7 +299,7 @@ GameDetailView::GameDetailView(const GfnClient& client, GameDetailData data, boo
     }
     right->addView(summary);
     play_button_->setCustomNavigationRoute(brls::FocusDirection::RIGHT, summary);
-#if !defined(__SWITCH2__)
+#if defined(__SWITCH__) && !defined(__SWITCH2__)
     shortcut_button->setCustomNavigationRoute(brls::FocusDirection::RIGHT, summary);
 #endif
     if (add_library_button_)

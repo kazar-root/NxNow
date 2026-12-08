@@ -64,11 +64,11 @@ std::uint16_t DpadDirections(const TouchShape& shape, float x, float y)
 }
 
 // The parts of the controller the editor moves one by one, by their name in
-// the saved layout. A, B, X and Y are parts of their own, and so are the
-// show/hide, « ABC », « Mouse » and « Touch » buttons.
-constexpr std::array<std::string_view, 18> kGroups {"lt", "lb",     "rt", "rb",   "dpad",  "lstick",
+// the saved layout. A, B, X and Y are parts of their own, and so are View,
+// Menu, and the show/hide, « ABC », « Mouse » and « Touch » buttons.
+constexpr std::array<std::string_view, 19> kGroups {"lt", "lb",     "rt", "rb",   "dpad",  "lstick",
                                                     "l3", "y",      "x",  "b",    "a",     "rstick",
-                                                    "r3", "menu",   "toggle", "abc", "mouse", "touch"};
+                                                    "r3", "view",   "start", "toggle", "abc", "mouse", "touch"};
 enum Group
 {
     kGroupLT,
@@ -84,6 +84,7 @@ enum Group
     kGroupA,
     kGroupRightStick,
     kGroupR3,
+    kGroupView,
     kGroupMenu,
     kGroupToggle,
     kGroupKeyboard,
@@ -100,6 +101,8 @@ bool Hideable(int group)
 constexpr int kEditorButtonOpacity = 30;
 // Layouts saved before V1.3 moved and hid A, B, X and Y together, as "abxy".
 constexpr std::string_view kLegacyFace = "abxy";
+// Layouts saved before V0.2g moved and hid View and Menu together, as "menu".
+constexpr std::string_view kLegacyMenu = "menu";
 // A part is a fifth to twice its usual size.
 constexpr int kMinScale = 20, kMaxScale = 200;
 
@@ -236,6 +239,9 @@ void TouchGamepad::LoadLayout(const std::string& text)
                 if (name == kLegacyFace)
                     for (const int face : {kGroupY, kGroupX, kGroupB, kGroupA})
                         hidden_[static_cast<std::size_t>(face)] = true;
+                if (name == kLegacyMenu)
+                    for (const int button : {kGroupView, kGroupMenu})
+                        hidden_[static_cast<std::size_t>(button)] = true;
                 names = comma == std::string_view::npos ? std::string_view() : names.substr(comma + 1);
             }
             continue;
@@ -244,10 +250,10 @@ void TouchGamepad::LoadLayout(const std::string& text)
         const auto equals = entry.find('=');
         if (equals == std::string_view::npos || equals < 3 || (entry[0] != 'w' && entry[0] != 't') || entry[1] != '-')
             continue;
-        // "abxy" stays as it is until Arrange shares it out between the
-        // four buttons.
+        // "abxy" and "menu" stay as they are until Arrange shares them out
+        // between their buttons.
         const auto part = entry.substr(2, equals - 2);
-        if (std::ranges::find(kGroups, part) == kGroups.end() && part != kLegacyFace)
+        if (std::ranges::find(kGroups, part) == kGroups.end() && part != kLegacyFace && part != kLegacyMenu)
             continue;
         const auto values = entry.substr(equals + 1);
         const auto first = values.find(',');
@@ -350,7 +356,7 @@ void TouchGamepad::Arrange()
     // upright), where nothing else is.
     const bool narrow = (right - left) / unit < 166;
     const float menu_y = narrow ? y(24) : y(84);
-    add(Control::Button, Kind::Circle, centre - 7.5f * unit, menu_y, 5.5f, 0, "<", kBack, 0, kGroupMenu);
+    add(Control::Button, Kind::Circle, centre - 7.5f * unit, menu_y, 5.5f, 0, "<", kBack, 0, kGroupView);
     add(Control::Button, Kind::Circle, centre + 7.5f * unit, menu_y, 5.5f, 0, ">", kStart, 0, kGroupMenu);
     // Show/hide: small, at the top of the screen, clear of the game's
     // corners, and as large whatever the size setting so that it stays easy
@@ -406,17 +412,22 @@ void TouchGamepad::Arrange()
                 item.shape.h *= s;
             }
     };
-    // A layout saved when A, B, X and Y moved together: each button takes
-    // the place and size it had in that block, as a part of its own.
-    if (const auto legacy = custom_.find((Wide() ? "w-" : "t-") + std::string(kLegacyFace)); legacy != custom_.end())
-    {
+    // A layout saved when A, B, X and Y (or View and Menu) moved together:
+    // each button takes the place and size it had in that block, as a part
+    // of its own.
+    const auto share_out = [&](std::string_view name, const auto& member) {
+        const auto legacy = custom_.find((Wide() ? "w-" : "t-") + std::string(name));
+        if (legacy == custom_.end())
+            return;
         auto moved = items;
-        place(moved, [](const Item& item) { return item.control == Control::Face; }, legacy->second);
+        place(moved, member, legacy->second);
         for (const auto& item : moved)
-            if (item.control == Control::Face && !custom_.contains(Key(item.group)))
+            if (member(item) && !custom_.contains(Key(item.group)))
                 custom_[Key(item.group)] = PlacementAt(item.shape.x, item.shape.y, legacy->second.scale);
         custom_.erase(legacy);
-    }
+    };
+    share_out(kLegacyFace, [](const Item& item) { return item.control == Control::Face; });
+    share_out(kLegacyMenu, [](const Item& item) { return item.group == kGroupView || item.group == kGroupMenu; });
     // The parts moved or resized in the editor.
     for (int group = 0; group < static_cast<int>(kGroups.size()); ++group)
     {

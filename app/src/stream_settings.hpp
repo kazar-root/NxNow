@@ -14,10 +14,21 @@ struct StreamSettings
     int height            = 720;
     int fps               = 60;
     int bitrate_kbps      = 12000;
+#if defined(PLATFORM_IOS)
+    // AV1, H265 or H264: the device falls back to the next one it decodes
+    // with its video chip (see video_codec_choice.hpp).
+    std::string codec     = "AV1";
+#else
     std::string codec     = "H264";
+#endif
     std::string region    = "Auto";
     bool audio_enabled    = true;
+#if defined(NXNOW_MOBILE)
+    // Percent of the decoded level: phones decode Opus at full scale.
+    int audio_volume      = 100;
+#else
     int audio_volume      = 1200;
+#endif
     int audio_buffer_ms   = 60;
     // Off by default: the voice is sent only when the player turns it on.
     bool microphone_enabled = false;

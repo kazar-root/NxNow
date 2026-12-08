@@ -191,6 +191,35 @@ int SelectOfferH264PayloadType(const std::string& offer_sdp)
     return h264_payloads.empty() ? 96 : h264_payloads.front();
 }
 
+// The offer's payload type for this codec, or 0 when it is not offered.
+// H.265: the 8-bit Main profile (profile-id=1), as the stream is 8-bit.
+int SelectOfferVideoPayloadType(const std::string& offer_sdp, nxnow::video::VideoCodec codec)
+{
+    if (codec == nxnow::video::VideoCodec::H264)
+        return SelectOfferH264PayloadType(offer_sdp);
+
+    const char* name = codec == nxnow::video::VideoCodec::AV1 ? "AV1" : "H265";
+    const std::vector<std::string> lines = SplitSdpLines(offer_sdp);
+    std::vector<int> payloads;
+    bool in_video = false;
+    for (const auto& line : lines) {
+        if (StartsWith(line, "m="))
+            in_video = StartsWith(line, "m=video");
+        if (!in_video)
+            continue;
+        const int pt = ExtractRtpmapPayloadType(line, name);
+        if (pt > 0)
+            payloads.push_back(pt);
+    }
+    if (codec == nxnow::video::VideoCodec::H265) {
+        for (int pt : payloads) {
+            if (FindFmtpForPayload(lines, pt).find("profile-id=1") != std::string::npos)
+                return pt;
+        }
+    }
+    return payloads.empty() ? 0 : payloads.front();
+}
+
 int ExtractOfferMediaPort(const std::string& offer_sdp, const char* media_name)
 {
     const std::string prefix = std::string("m=") + media_name + " ";
@@ -355,9 +384,12 @@ std::string AlignAnswerSdpToOffer(const std::string& answer_sdp, const std::stri
 std::string AdaptAnswerSdpToOffer(
     const std::string& answer_sdp,
     const std::string& offer_sdp,
-    const nxnow::StreamSettings& settings)
+    const nxnow::StreamSettings& settings,
+    nxnow::video::VideoCodec codec,
+    int video_payload_type)
 {
-    const int h264_payload_type = SelectOfferH264PayloadType(offer_sdp);
+    const bool h264 = codec == nxnow::video::VideoCodec::H264;
+    const int h264_payload_type = video_payload_type;
     const std::vector<std::string> offer_lines = SplitSdpLines(offer_sdp);
     const std::string offer_h264_fmtp = FindFmtpForPayload(offer_lines, h264_payload_type);
     const std::vector<std::string> offer_h264_feedback = FindRtcpFbForPayload(offer_lines, h264_payload_type);
@@ -451,13 +483,15 @@ std::string AdaptAnswerSdpToOffer(
         if (in_video && StartsWith(line, "a=fmtp:96")) {
             if (!offer_h264_fmtp.empty())
                 out.push_back(offer_h264_fmtp);
-            else
+            else if (h264)
                 out.push_back("a=fmtp:" + payload + " level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f");
             continue;
         }
 
         if (in_video && StartsWith(line, "a=rtpmap:96")) {
-            out.push_back("a=rtpmap:" + payload + " H264/90000");
+            const char* name = codec == nxnow::video::VideoCodec::AV1 ? "AV1"
+                             : codec == nxnow::video::VideoCodec::H265 ? "H265" : "H264";
+            out.push_back("a=rtpmap:" + payload + " " + name + "/90000");
             continue;
         }
 
@@ -759,6 +793,20 @@ void WebRtcSession::handle_signaling_message(const std::string& msg) {
                             nvst_offer && json_is_string(nvst_offer) ? json_string_value(nvst_offer) : "";
                         if (!nvst_offer_sdp.empty())
                             AppendSdpSummary("OFFER NVST SDP", nvst_offer_sdp);
+#if defined(NXNOW_MOBILE)
+                        // Which video codecs the server offers (H.264, H.265,
+                        // AV1...): a handful of lines, once per stream.
+                        {
+                            bool in_video = false;
+                            for (const auto& line : SplitSdpLines(offer_sdp)) {
+                                if (StartsWith(line, "m="))
+                                    in_video = StartsWith(line, "m=video");
+                                else if (in_video && (StartsWith(line, "a=rtpmap:") ||
+                                                      StartsWith(line, "a=fmtp:")))
+                                    AppendStreamLog("SDP offer_video " + line);
+                            }
+                        }
+#endif
                         if (settings_.debug_diagnostics) {
                             int logged_attributes = 0;
                             for (const auto& line : SplitSdpLines(offer_sdp)) {
@@ -783,11 +831,16 @@ void WebRtcSession::handle_signaling_message(const std::string& msg) {
                             ParseRiInputCapabilities(offer_sdp);
                         partial_reliable_threshold_ms_ = ri_caps.partial_reliable_threshold_ms;
                         const int offer_video_port = ExtractOfferMediaPort(offer_sdp, "video");
-                        const int selected_h264_pt = SelectOfferH264PayloadType(offer_sdp);
+                        int selected_h264_pt = SelectOfferVideoPayloadType(offer_sdp, video_codec_);
+                        if (selected_h264_pt == 0) {
+                            fall_back_to_h264("not_offered");
+                            selected_h264_pt = SelectOfferH264PayloadType(offer_sdp);
+                        }
                         AppendStreamLog("SDP offer received count=" + std::to_string(offer_count_) +
                                         " iceUfrag=" + server_ice_ufrag_ +
                                         " videoPort=" + std::to_string(offer_video_port) +
-                                        " h264Pt=" + std::to_string(selected_h264_pt) +
+                                        " videoCodec=" + nxnow::video::VideoCodecName(video_codec_) +
+                                        " videoPt=" + std::to_string(selected_h264_pt) +
                                         " remoteCandidates=" + std::to_string(CountSdpLinesWithPrefix(offer_sdp, "a=candidate:")) +
                                         " riThreshold=" + std::to_string(ri_caps.partial_reliable_threshold_ms) +
                                         " riGamepadMask=" + std::to_string(ri_caps.partial_reliable_gamepad_mask) +
@@ -803,7 +856,8 @@ void WebRtcSession::handle_signaling_message(const std::string& msg) {
                         const char* answer_sdp = peer_connection_create_answer(pc_);
                         if (answer_sdp) {
                             AppendSdpSummary("LIBPEER RAW ANSWER SDP", answer_sdp);
-                            std::string adapted_answer_sdp = AdaptAnswerSdpToOffer(answer_sdp, offer_sdp, settings_);
+                            std::string adapted_answer_sdp = AdaptAnswerSdpToOffer(
+                                answer_sdp, offer_sdp, settings_, video_codec_, selected_h264_pt);
                             if (settings_.microphone_enabled) {
                                 AppendStreamLog("MIC offer_media " + nxnow::webrtc::DescribeOfferMedia(offer_sdp));
                                 const nxnow::webrtc::MicrophoneOffer microphone =
@@ -832,7 +886,7 @@ void WebRtcSession::handle_signaling_message(const std::string& msg) {
                                             ExtractSdpValue(adapted_answer_sdp, "a=ice-ufrag:") +
                                             " localCandidates=" +
                                             std::to_string(CountSdpLinesWithPrefix(adapted_answer_sdp, "a=candidate:")) +
-                                            " h264Pt=" + std::to_string(selected_h264_pt));
+                                            " videoPt=" + std::to_string(selected_h264_pt));
                             json_t* answer = json_object();
                             json_object_set_new(answer, "type", json_string("answer"));
                             json_object_set_new(answer, "sdp", json_string(adapted_answer_sdp.c_str()));

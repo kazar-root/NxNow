@@ -130,13 +130,6 @@ void DesktopFontLoader::loadFonts()
     std::vector<std::string> koreanFonts;
     std::vector<std::string> simplifiedChineseFonts;
 #endif
-    if (!simplifiedChineseFonts.empty()) {
-        loadFontsExist(vg, simplifiedChineseFonts, FONT_CHINESE_SIMPLIFIED, FONT_REGULAR);
-    }
-    if (!koreanFonts.empty()) {
-        loadFontsExist(vg, koreanFonts, FONT_KOREAN_REGULAR, FONT_REGULAR);
-    }
-
     // Load Emoji
     if (loadFont(FONT_EMOJI, USER_EMOJI_PATH))
     {
@@ -172,6 +165,15 @@ void DesktopFontLoader::loadFonts()
     else
     {
         Logger::error("switch: could not load Material icons font from resources");
+    }
+
+    // Last: Android's Noto Sans CJK has its own glyphs at the icon fonts'
+    // private-use code points, and the first fallback that has one wins.
+    if (!simplifiedChineseFonts.empty()) {
+        loadFontsExist(vg, simplifiedChineseFonts, FONT_CHINESE_SIMPLIFIED, FONT_REGULAR);
+    }
+    if (!koreanFonts.empty()) {
+        loadFontsExist(vg, koreanFonts, FONT_KOREAN_REGULAR, FONT_REGULAR);
     }
 }
 

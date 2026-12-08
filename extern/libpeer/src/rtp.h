@@ -13,6 +13,17 @@
 #define __BYTE_ORDER __LITTLE_ENDIAN
 #elif __APPLE__
 #include <machine/endian.h>
+// Darwin names these __DARWIN_*: without __BYTE_ORDER the bitfield layouts
+// below fell to the big-endian branch on iPhone and iPad, so every RTCP
+// header written (PLI, NACK) had version 0 and the server dropped it, and
+// the RTP payload type read back wrong (RED 63 became 31).
+#define __BIG_ENDIAN 4321
+#define __LITTLE_ENDIAN 1234
+#if __DARWIN_BYTE_ORDER == __DARWIN_BIG_ENDIAN
+#define __BYTE_ORDER __BIG_ENDIAN
+#else
+#define __BYTE_ORDER __LITTLE_ENDIAN
+#endif
 #else
 #include <endian.h>
 #endif
@@ -110,7 +121,10 @@ struct RtpDecoder {
   uint8_t au_has_vcl;
   uint8_t au_has_sps;
   uint8_t au_has_pps;
+  uint8_t au_has_vps;
   uint8_t au_damaged;
+  uint8_t cached_vps[256];
+  size_t cached_vps_size;
   uint8_t cached_sps[512];
   size_t cached_sps_size;
   uint8_t cached_pps[256];

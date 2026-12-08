@@ -55,11 +55,23 @@ void InitializeThemeAndFonts()
     if (!LoadBundledFont("nxnow-cjk", "font/NXNow-CJK.ttf"))
         throw std::runtime_error("Cannot load bundled NxNow Chinese fallback font");
 
-    std::vector<int> fallbacks {brls::Application::getFont("nxnow-cjk")};
+    std::vector<int> fallbacks;
+#if defined(NXNOW_MOBILE)
+    // Icons first: Android's Noto Sans CJK has its own glyphs at the button
+    // icons' private-use code points, and the first fallback that has one wins.
+    for (const auto& name : {brls::FONT_SWITCH_ICONS, brls::FONT_MATERIAL_ICONS})
+        fallbacks.push_back(brls::Application::getFont(name));
+    fallbacks.push_back(brls::Application::getFont("nxnow-cjk"));
+    for (const auto& name : {brls::FONT_CHINESE_SIMPLIFIED, brls::FONT_CHINESE_SIMPLIFIED_EXT,
+                            brls::FONT_CHINESE_TRADITIONAL, brls::FONT_KOREAN_REGULAR, brls::FONT_EMOJI})
+        fallbacks.push_back(brls::Application::getFont(name));
+#else
+    fallbacks.push_back(brls::Application::getFont("nxnow-cjk"));
     for (const auto& name : {brls::FONT_CHINESE_SIMPLIFIED, brls::FONT_CHINESE_SIMPLIFIED_EXT,
                             brls::FONT_CHINESE_TRADITIONAL, brls::FONT_KOREAN_REGULAR,
                             brls::FONT_SWITCH_ICONS, brls::FONT_MATERIAL_ICONS, brls::FONT_EMOJI})
         fallbacks.push_back(brls::Application::getFont(name));
+#endif
     fallbacks.push_back(original);
 
     for (const char* name : kFontNames)

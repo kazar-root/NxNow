@@ -1054,7 +1054,11 @@ static const char* peer_connection_create_sdp(PeerConnection* pc, SdpType sdp_ty
   sdp_append(pc->sdp, "a=fingerprint:sha-256 %s", pc->dtls_srtp.local_fingerprint);
   sdp_append(pc->sdp, peer_connection_dtls_role_setup_value(role));
 
-  if (pc->config.video_codec == CODEC_H264) {
+  if (pc->config.video_codec == CODEC_H264 ||
+      pc->config.video_codec == CODEC_H265 ||
+      pc->config.video_codec == CODEC_AV1) {
+    // NxNow rewrites the payload type and codec of this section from the
+    // offer; only the H.264 template exists here.
     sdp_append_h264(pc->sdp);
   }
 
@@ -1138,6 +1142,16 @@ static int peer_connection_send_rtcp_nack(PeerConnection* pc, uint32_t ssrc,
 
   dtls_srtp_encrypt_rctp_packet(&pc->dtls_srtp, nackbuf, &size);
   return agent_send(&pc->agent, nackbuf, size);
+}
+
+void peer_connection_set_video_codec(PeerConnection* pc, MediaCodec codec) {
+  if (!pc || pc->config.video_codec == codec)
+    return;
+  pc->config.video_codec = codec;
+  rtp_decoder_cleanup(&pc->vrtp_decoder);
+  rtp_decoder_init(&pc->vrtp_decoder, codec, pc->config.onvideotrack, pc->config.user_data);
+  rtp_decoder_set_video_callback(&pc->vrtp_decoder, pc->config.onvideopacket);
+  rtp_decoder_set_reorder_max_hold_ms(&pc->vrtp_decoder, pc->config.video_reorder_max_hold_ms);
 }
 
 int peer_connection_request_video_keyframe(PeerConnection* pc) {

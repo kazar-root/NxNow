@@ -24,7 +24,7 @@
 namespace brls
 {
 
-#if defined(PLATFORM_IOS) || defined(PLATFORM_VISIONOS) || defined(PLATFORM_ANDROID)
+#if defined(PLATFORM_IOS) || defined(PLATFORM_VISIONOS) || defined(PLATFORM_ANDROID) || defined(ANDROID)
 extern void init_device_rumble();
 extern void device_rumble(unsigned short lowFreqMotor, unsigned short highFreqMotor);
 #else
@@ -347,6 +347,32 @@ static const size_t SDL_AXIS_MAPPING[SDL_GAMEPAD_AXIS_MAX] = {
 };
 
 std::vector<std::pair<SDL_JoystickID, SDL_GameController*>> controllers;
+// Android opens every D-pad device as a gamepad, TV remotes included. A
+// remote moves through the interface (its buttons join the unified state) but
+// is no game controller: it stays out of the count and the per-controller
+// state, so a real controller is the first player.
+static std::vector<std::pair<SDL_JoystickID, SDL_GameController*>> remotes;
+
+static bool isRemote(SDL_GameController* controller)
+{
+#if defined(ANDROID) && defined(__SDL3__)
+    return !SDL_GamepadHasAxis(controller, SDL_GAMEPAD_AXIS_LEFTX) ||
+        !SDL_GamepadHasAxis(controller, SDL_GAMEPAD_AXIS_LEFTY);
+#else
+    (void)controller;
+    return false;
+#endif
+}
+
+static void readControllerState(ControllerState* state, SDL_GameController* c);
+
+static void addController(SDL_JoystickID jid, SDL_GameController* controller)
+{
+    if (isRemote(controller))
+        remotes.push_back({ jid, controller });
+    else
+        controllers.push_back({ jid, controller });
+}
 
 static int mouseButtons[3] = { 0 };
 
@@ -401,7 +427,7 @@ static int sdlEventWatcher(void* data, SDL_Event* event)
             SDL_JoystickID jid = SDL_JoystickGetDeviceInstanceID(event->cdevice.which);
 #endif
             Logger::info("Controller connected: {}/{}", jid, SDL_GameControllerName(controller));
-            controllers.push_back({ jid, controller });
+            addController(jid, controller);
         }
     }
     else if (event->type == SDL_CONTROLLERDEVICEREMOVED)
@@ -413,13 +439,15 @@ static int sdlEventWatcher(void* data, SDL_Event* event)
         Logger::info("Controller disconnected: {}", event->cdevice.which);
         SDL_JoystickID jid = event->cdevice.which;
 #endif
-        controllers.erase(std::remove_if(controllers.begin(), controllers.end(), [jid](auto x) {
+        const auto close = [jid](auto x) {
             if (x.first != jid)
                 return false;
 
             SDL_GameControllerClose(x.second);
             return true;
-        }), controllers.end());
+        };
+        controllers.erase(std::remove_if(controllers.begin(), controllers.end(), close), controllers.end());
+        remotes.erase(std::remove_if(remotes.begin(), remotes.end(), close), remotes.end());
     }
     else if (event->type == SDL_MOUSEBUTTONDOWN)
     {
@@ -509,7 +537,7 @@ SDLInputManager::SDLInputManager(SDL_Window* window)
             continue;
         }
 
-        controllers.push_back({ jid, controller });
+        addController(jid, controller);
     }
 #if defined(__SDL3__)
     SDL_free(gamepads);
@@ -542,6 +570,11 @@ SDLInputManager::~SDLInputManager()
         SDL_GameControllerClose(i.second);
     }
     controllers.clear();
+    for (auto i : remotes)
+    {
+        SDL_GameControllerClose(i.second);
+    }
+    remotes.clear();
 }
 
 short SDLInputManager::getControllersConnectedCount()
@@ -557,10 +590,21 @@ void SDLInputManager::updateUnifiedControllerState(ControllerState* state)
     for (float& axe : state->axes)
         axe = 0;
 
-    for (size_t index = 0; index < controllers.size(); index++)
+    for (size_t index = 0; index < controllers.size() + remotes.size(); index++)
     {
         ControllerState localState {};
-        updateControllerState(&localState, index);
+        if (index < controllers.size())
+        {
+            updateControllerState(&localState, index);
+        }
+        else
+        {
+            readControllerState(&localState, remotes[index - controllers.size()].second);
+            // SDL gives a remote's Back key as the View button: it goes back (B),
+            // as Back does from a keyboard. OK is already A.
+            localState.buttons[BUTTON_B] |= localState.buttons[BUTTON_BACK];
+            localState.buttons[BUTTON_BACK] = false;
+        }
 
         for (size_t i = 0; i < _BUTTON_MAX; i++)
             state->buttons[i] |= localState.buttons[i];
@@ -610,7 +654,11 @@ void SDLInputManager::updateControllerState(ControllerState* state, int controll
 {
     if (controllers.size() <= controller) return;
 
-    SDL_GameController* c = controllers[controller].second;
+    readControllerState(state, controllers[controller].second);
+}
+
+static void readControllerState(ControllerState* state, SDL_GameController* c)
+{
     if (c == nullptr || !SDL_GameControllerGetAttached(c)) return;
 
     for (size_t i = 0; i < SDL_GAMEPAD_BUTTON_MAX; i++)

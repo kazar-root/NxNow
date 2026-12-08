@@ -5,6 +5,10 @@
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
+#ifdef NXNOW_MOBILE
+#include <SDL3/SDL_locale.h>
+#include <SDL3/SDL_stdinc.h>
+#endif
 
 #include <algorithm>
 #include <unordered_map>
@@ -34,6 +38,8 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Screen", "Экран"},
             {"Screen notch", "Вырез экрана"},
             {"Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.", "Обходить: интерфейс и игра не заходят под вырез и скруглённые углы, изображение немного меньше. Весь экран: используется весь экран, вырез может закрывать края."},
+            {"Video codec", "Видеокодек"},
+            {"AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.", "AV1 даёт лучшее изображение при том же битрейте, но требует iPhone 15 Pro, iPad или Mac с чипом M3 или новее: другие устройства используют H.265. H.264 — последний вариант. Все три декодирует видеочип. Применяется при следующем запуске игры."},
             {"Avoid it", "Обходить"},
             {"Full screen", "Весь экран"},
             {"Customized", "Своя"},
@@ -152,6 +158,8 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Screen", "Екран"},
             {"Screen notch", "Виріз екрана"},
             {"Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.", "Оминати: інтерфейс і гра не заходять під виріз і заокруглені кути, зображення трохи менше. Весь екран: використовується весь екран, виріз може закривати краї."},
+            {"Video codec", "Відеокодек"},
+            {"AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.", "AV1 дає найкраще зображення за того самого бітрейту, але потребує iPhone 15 Pro, iPad або Mac із чипом M3 чи новіших: інші пристрої використовують H.265. H.264 — останній варіант. Усі три декодує відеочип. Застосовується під час наступного запуску гри."},
             {"Avoid it", "Оминати"},
             {"Full screen", "Весь екран"},
             {"Customized", "Власна"},
@@ -235,6 +243,8 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Screen", "Pantalla"},
             {"Screen notch", "Muesca de la pantalla"},
             {"Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.", "Evitarla: la interfaz y el juego quedan fuera de la muesca y de las esquinas redondeadas, con una imagen algo más pequeña. Pantalla completa: toda la pantalla, la muesca puede tapar los lados."},
+            {"Video codec", "Códec de vídeo"},
+            {"AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.", "AV1 ofrece la mejor imagen con la misma tasa de bits, pero necesita un iPhone 15 Pro, un iPad o Mac con chip M3 o posterior: los demás dispositivos usan H.265. H.264 es el último recurso. El chip de vídeo decodifica los tres. Se aplica al iniciar el siguiente juego."},
             {"Avoid it", "Evitarla"},
             {"Full screen", "Pantalla completa"},
             {"Customized", "Personalizada"},
@@ -312,6 +322,8 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Screen", "Schermo"},
             {"Screen notch", "Notch dello schermo"},
             {"Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.", "Evitalo: l'interfaccia e il gioco restano lontani dal notch e dagli angoli arrotondati, con un'immagine un po' più piccola. Schermo intero: tutto lo schermo, il notch può coprire i lati."},
+            {"Video codec", "Codec video"},
+            {"AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.", "AV1 offre l’immagine migliore a parità di bitrate, ma richiede un iPhone 15 Pro, un iPad o Mac con chip M3 o successivi: gli altri dispositivi usano H.265. H.264 è l’ultima risorsa. Il chip video li decodifica tutti e tre. Applicato al prossimo avvio di un gioco."},
             {"Avoid it", "Evitalo"},
             {"Full screen", "Schermo intero"},
             {"Customized", "Personalizzata"},
@@ -384,6 +396,8 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Screen", "Écran"},
             {"Screen notch", "Encoche de l'écran"},
             {"Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.", "Éviter : l'interface et le jeu restent à l'écart de l'encoche et des coins arrondis, dans une image un peu plus petite. Plein écran : tout l'écran, l'encoche peut masquer les côtés."},
+            {"Video codec", "Codec vidéo"},
+            {"AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.", "AV1 donne la meilleure image pour le même débit mais demande un iPhone 15 Pro, un iPad ou un Mac avec puce M3, ou plus récent : les autres appareils utilisent H.265. H.264 est le dernier recours. La puce vidéo décode les trois. Appliqué au prochain lancement d’un jeu."},
             {"Avoid it", "Éviter"},
             {"Full screen", "Plein écran"},
             {"Customized", "Personnalisée"},
@@ -967,6 +981,8 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Screen", "Ekran"},
             {"Screen notch", "Wycięcie ekranu"},
             {"Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.", "Omijaj: interfejs i gra omijają wycięcie i zaokrąglone rogi, obraz jest nieco mniejszy. Pełny ekran: cały ekran, wycięcie może zasłaniać boki."},
+            {"Video codec", "Kodek wideo"},
+            {"AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.", "AV1 daje najlepszy obraz przy tej samej przepływności, ale wymaga iPhone’a 15 Pro, iPada lub Maca z układem M3 lub nowszego: inne urządzenia używają H.265. H.264 to ostatnia deska ratunku. Wszystkie trzy dekoduje układ wideo. Zastosowane przy następnym uruchomieniu gry."},
             {"Avoid it", "Omijaj"},
             {"Full screen", "Pełny ekran"},
             {"Customized", "Własny"},
@@ -1039,6 +1055,8 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Screen", "屏幕"},
             {"Screen notch", "屏幕刘海"},
             {"Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.", "避开：界面和游戏避开刘海和圆角，画面略小。全屏：使用整个屏幕，刘海可能遮住两侧。"},
+            {"Video codec", "视频编解码器"},
+            {"AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.", "AV1 在相同码率下画质最好，但需要 iPhone 15 Pro、配备 M3 芯片的 iPad 或 Mac 或更新的设备：其他设备使用 H.265。H.264 是最后的选择。三者都由视频芯片解码。下次启动游戏时生效。"},
             {"Avoid it", "避开"},
             {"Full screen", "全屏"},
             {"Customized", "自定义"},
@@ -1158,6 +1176,17 @@ const std::string& SystemInterfaceLanguage()
             }
         }
 #else
+#ifdef NXNOW_MOBILE
+        // Phones, tablets and TVs set no LANG: the system's first language.
+        int count = 0;
+        if (SDL_Locale** locales = SDL_GetPreferredLocales(&count))
+        {
+            const std::string language = count > 0 && locales[0]->language ? locales[0]->language : "";
+            SDL_free(locales);
+            if (!language.empty())
+                return InterfaceLanguageForLocale(language);
+        }
+#endif
         for (const char* variable : {"LC_ALL", "LC_MESSAGES", "LANG"})
             if (const char* locale = std::getenv(variable); locale && *locale)
                 return InterfaceLanguageForLocale(locale);

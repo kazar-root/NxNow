@@ -151,6 +151,11 @@ int main(int argc, char* argv[])
         return EXIT_FAILURE;
     }
 #endif
+#if defined(__ANDROID__)
+    // Back (the remote's button, the phone's back gesture) is Borealis's B:
+    // it goes back a screen instead of sending NxNow to the background.
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+#endif
     nxnow::PrepareAppStorage();
     AppendBootLog("boot: entered main()");
 

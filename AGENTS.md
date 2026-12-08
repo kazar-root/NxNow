@@ -120,9 +120,9 @@ retain bounded queues and must not weaken the existing resynchronization paths.
 - Do not claim the Switch build passed from a host-only compile. If the devkitPro
   toolchain is unavailable, report that limitation and still run all applicable
   host tests.
-- The host RTCP NACK test currently has an endian-sensitive assertion failure on
-  arm64 macOS. Report it separately; do not hide it or attribute it to unrelated
-  changes.
+- The host RTCP NACK test passes on arm64 macOS since libpeer's `rtp.h` and
+  `rtcp.h` take the little-endian bitfield layout on Apple (v0.2g). A failure
+  there is a real regression.
 
 ## Development Environment
 

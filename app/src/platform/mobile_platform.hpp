@@ -1,5 +1,7 @@
 #pragma once
 
+#include "stream/video_codec_choice.hpp"
+
 // iPhone, iPad and Android support. Only built when NXNOW_MOBILE is defined.
 
 #include <string>
@@ -12,6 +14,10 @@ namespace nxnow::mobile
 // paths ("sdmc:/switch/NXNow/...") are then relative paths inside it, so the
 // account, settings and logs keep the layout they have on the Switch.
 bool EnterDataDirectory(std::string& error);
+
+// Google TV or Android TV: no touchscreen, a remote and a Bluetooth
+// controller. Main thread only (asks Android the first time).
+bool IsTelevision();
 
 // A file bundled with the app (the Switch's RomFS), e.g. "certs/x.pem".
 // Empty when the file is missing. The data stays valid for the app's lifetime.
@@ -44,5 +50,9 @@ void FingerToInterface(float window_x, float window_y, float& x, float& y);
 // area (a slightly smaller picture, nothing under the notch); false uses the
 // whole screen. Applied at once, and again when the safe area changes.
 void SetAvoidNotch(bool avoid);
+
+// Whether the video chip decodes this codec (VideoToolbox on iPhone and
+// iPad). AV1 needs an A17 Pro, an M3 or newer.
+bool DecodesInHardware(video::VideoCodec codec);
 
 } // namespace nxnow::mobile

@@ -136,24 +136,26 @@ cmake_build curl "$SRC/curl-8.16.0" \
     -DBUILD_CURL_EXE=OFF -DBUILD_LIBCURL_DOCS=OFF -DBUILD_MISC_DOCS=OFF -DENABLE_CURL_MANUAL=OFF \
     -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DCURL_CA_BUNDLE=none -DCURL_CA_PATH=none
 
-# FFmpeg: H.264 and HEVC decoders only, in software and through VideoToolbox.
-extract ffmpeg-7.1.2.tar.xz ffmpeg-7.1.2
+# FFmpeg: H.264, HEVC and AV1 decoders only, through VideoToolbox (and H.264
+# and HEVC in software).
+# FFmpeg 8: the first release whose VideoToolbox path decodes AV1.
+extract ffmpeg-8.0.4.tar.xz ffmpeg-8.0.4
 if ! stamp ffmpeg; then
     echo "==> ffmpeg"
     rm -rf "$BUILD/ffmpeg"
     mkdir -p "$BUILD/ffmpeg"
     (
         cd "$BUILD/ffmpeg"
-        "$SRC/ffmpeg-7.1.2/configure" \
+        "$SRC/ffmpeg-8.0.4/configure" \
             --prefix="$PREFIX" --enable-cross-compile --target-os=darwin --arch=aarch64 \
             --cc="$CC" --cxx="$CXX" --sysroot="$SDK" \
             --extra-cflags="-target $TARGET -fPIC" --extra-ldflags="-target $TARGET" \
             --enable-static --disable-shared --enable-pic \
             --disable-programs --disable-doc --disable-debug --disable-everything \
-            --disable-avformat --disable-avdevice --disable-avfilter --disable-swscale --disable-postproc \
+            --disable-avformat --disable-avdevice --disable-avfilter --disable-swscale \
             --enable-swresample \
-            --enable-decoder=h264,hevc --enable-parser=h264,hevc \
-            --enable-videotoolbox --enable-hwaccel=h264_videotoolbox,hevc_videotoolbox \
+            --enable-decoder=h264,hevc,av1 --enable-parser=h264,hevc,av1 \
+            --enable-videotoolbox --enable-hwaccel=h264_videotoolbox,hevc_videotoolbox,av1_videotoolbox \
             --disable-network --disable-iconv --disable-zlib --disable-bzlib --disable-lzma \
             --disable-securetransport --disable-audiotoolbox --disable-appkit --disable-avfoundation \
             --disable-coreimage --disable-metal --disable-sdl2 --disable-xlib --disable-libxcb

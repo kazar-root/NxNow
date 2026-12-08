@@ -144,7 +144,8 @@ void DropLastCharacter(std::string& text)
 void StreamView::StartTouchControls(const nxnow::StreamSettings& settings)
 {
     touch_started_at_ = std::chrono::steady_clock::now();
-    touch_controls_enabled_ = settings.touch_controls;
+    // A TV has no touchscreen: the Bluetooth controller plays.
+    touch_controls_enabled_ = settings.touch_controls && !nxnow::mobile::IsTelevision();
     virtual_keyboard_enabled_ = settings.virtual_keyboard;
     touch_pad_.SetSize(settings.touch_size);
     touch_pad_.SetOpacity(settings.touch_opacity);
@@ -158,6 +159,16 @@ void StreamView::StartTouchControls(const nxnow::StreamSettings& settings)
     mobile_key_subscription_ = platform->getInputManager()->getKeyboardKeyStateChanged()->subscribe(
         [this](brls::KeyState key) { HandleMobileKey(key); });
     mobile_events_subscribed_ = true;
+
+    // Without a controller in hand, the game starts in « Mouse »: sign-in
+    // pages (EA, Battle.net) and launchers need a pointer first. The
+    // Controller, Touch and ABC buttons switch as usual.
+    if (touch_controls_enabled_ &&
+        platform->getInputManager()->getControllersConnectedCount() == 0)
+    {
+        SetTouchMouseMode(true);
+        touch_mouse_by_default_ = launcher_mouse_.mouse_mode();
+    }
 }
 
 void StreamView::StopTouchControls()
@@ -279,6 +290,7 @@ void StreamView::HandleTouchEvent(nxnow::touch::TouchEvent event)
     case nxnow::touch::TouchEvent::Mouse:
         // « Mouse »: the left stick moves the pointer, RT and LT click, and
         // a finger on the game clicks where it lands. Again: the controller.
+        touch_mouse_by_default_ = false;
         if (!touch_pad_.Visible())
         {
             touch_pad_wanted_ = true;
@@ -290,6 +302,7 @@ void StreamView::HandleTouchEvent(nxnow::touch::TouchEvent event)
         // « Touch » hid or showed the controller: hidden, the whole screen
         // is the game's touchscreen (a finger clicks where it lands).
         touch_pad_wanted_ = touch_pad_.Visible();
+        touch_mouse_by_default_ = false;
         SetTouchMouseMode(false);
         launcher_hint_.ModeChanged(std::chrono::steady_clock::now());
         break;
@@ -357,7 +370,17 @@ void StreamView::UpdateTouchControls(std::chrono::steady_clock::time_point now)
         touch_controller_in_hand_ = in_hand;
         if (!touch_pad_.Editing())
             touch_pad_.SetVisible(touch_pad_wanted_ && !in_hand);
+        // A controller connected after NxNow chose « Mouse » plays as a
+        // controller; L3 + R3 still gives the pointer.
+        if (in_hand && touch_mouse_by_default_)
+        {
+            touch_mouse_by_default_ = false;
+            SetTouchMouseMode(false);
+        }
     }
+    // L3 + R3 is a choice too.
+    if (touch_mouse_by_default_ && !launcher_mouse_.mouse_mode())
+        touch_mouse_by_default_ = false;
 
     const auto buttons = touch_pad_.State().buttons;
     if ((buttons & nxnow::touch::kBack) && (buttons & nxnow::touch::kStart))
@@ -407,6 +430,34 @@ brls::ControllerState StreamView::TouchControllerState() const
     state.axes[brls::RIGHT_X] = Axis(pad.right_x);
     state.axes[brls::RIGHT_Y] = -Axis(pad.right_y);
     return state;
+}
+
+void StreamView::ReplayShortcutTaps(bool chord, bool held_back, bool game_gets_buttons,
+                                    std::chrono::steady_clock::time_point now)
+{
+    for (std::size_t controller = 0; controller < controller_states_.size(); ++controller)
+    {
+        auto& delivery = controller_delivery_[controller];
+        const bool connected = controller_connected_[controller] && !delivery.pending_disconnect;
+        const auto& buttons = controller_states_[controller].buttons;
+        const auto taps = shortcut_tap_replay_[controller].Update(
+            connected && buttons[brls::BUTTON_BACK], connected && buttons[brls::BUTTON_START], chord, held_back);
+        if (!connected || !game_gets_buttons)
+            continue;
+        // In mouse mode a View tap is Escape (MouseEscapeKey), not View.
+        const bool view = taps.view && !launcher_mouse_.mouse_mode();
+        if (view)
+            delivery.back_pulse.Queue(now);
+        if (taps.menu)
+            delivery.start_pulse.Queue(now);
+        if (view || taps.menu)
+        {
+            delivery.initialized = false;
+            delivery.last_report = {};
+            if (session_)
+                session_->record_ui_event(std::string("shortcut tap replayed button=") + (view ? "view" : "menu"));
+        }
+    }
 }
 
 void StreamView::MergeControllerState(brls::ControllerState& into, const brls::ControllerState& other)

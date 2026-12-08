@@ -657,7 +657,11 @@ bool SettingsTab::ToggleMicrophone(brls::View* view)
 bool SettingsTab::CycleAudioVolume(brls::View* view)
 {
     (void)view;
+#if defined(NXNOW_MOBILE)
+    constexpr int gains[] = {50, 75, 100, 125, 150};
+#else
     constexpr int gains[] = {800, 1000, 1200, 1400, 1600};
+#endif
     int next_gain = gains[0];
     for (int gain : gains)
     {

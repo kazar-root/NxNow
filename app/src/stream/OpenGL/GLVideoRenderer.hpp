@@ -54,6 +54,7 @@ class GLVideoRenderer : public IVideoRenderer {
     bool m_first_draw_logged = false;
     bool m_frame_probe_dumped = false;
     bool m_attrib_logged = false;
+    bool m_textures_created = false;
     uint64_t m_rendered_frame_count = 0;
     uint64_t m_uploaded_generation = 0;
     uint64_t m_unique_frame_count = 0;

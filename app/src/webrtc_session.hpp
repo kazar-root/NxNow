@@ -4,6 +4,7 @@
 #include "stream_end_policy.hpp"
 #include "signaling_client.hpp"
 #include "webrtc/decode_recovery_state.hpp"
+#include "stream/video_codec_choice.hpp"
 #include "webrtc/peer_runtime.hpp"
 #include "webrtc/sender_report_cache.hpp"
 #include <string>
@@ -162,6 +163,9 @@ private:
     bool auto_safe_mode_used_ = false;
     bool nvdec_marker_owned_ = false;
     std::string video_backend_name_ = "uninitialized";
+    // What this stream receives: H.264, or on iPhone and iPad the codec chosen
+    // in the settings when the video chip decodes it. Set before media flows.
+    nxnow::video::VideoCodec video_codec_ = nxnow::video::VideoCodec::H264;
     std::thread network_thread_;
     std::atomic<bool> network_running_ {false};
     std::atomic<bool> stop_requested_ {false};
@@ -278,6 +282,9 @@ private:
     void poll_signaling();
     void handle_signaling_failure(WebSocketClient::FailureKind failure);
     void setup_peer_connection();
+    // The offer lacks the codec chosen for this device: receive H.264.
+    void fall_back_to_h264(const char* reason);
+    int setup_video_decoder(nxnow::video::VideoCodec codec, bool force_software);
     void start_network_worker();
     void network_loop();
     void start_decoder_worker();

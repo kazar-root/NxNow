@@ -358,6 +358,7 @@ void GLVideoRenderer::releaseGlResources() {
     m_screen_width = 0;
     m_screen_height = 0;
     m_attrib_logged = false;
+    m_textures_created = false;
     currentFrameTypePlanesNum = 0;
 }
 
@@ -506,35 +507,40 @@ void GLVideoRenderer::checkAndInitialize(int width, int height,
 
 void GLVideoRenderer::checkAndUpdateScale(int width, int height,
                                           AVFrame* frame) {
-    if ((m_frame_width != frame->width) || (m_frame_height != frame->height) ||
-        (m_screen_width != width) || (m_screen_height != height) ||
-        !use_core_shaders()) // Dirty fix for GLES, need to investigate the source of issue
-    {
+    const bool size_changed =
+        (m_frame_width != frame->width) || (m_frame_height != frame->height) ||
+        (m_screen_width != width) || (m_screen_height != height);
+    // OpenGL ES: the interface drawn between two frames leaves the vertex
+    // state unreliable, so it is bound again every frame. That part is cheap;
+    // the textures are only rebuilt when a size changes (rebuilding three
+    // 1080p textures 60 times a second made the picture stutter).
+    if (!size_changed && use_core_shaders())
+        return;
 
-        m_frame_width = frame->width;
-        m_frame_height = frame->height;
+    m_frame_width = frame->width;
+    m_frame_height = frame->height;
+    m_screen_width = width;
+    m_screen_height = height;
 
-        m_screen_width = width;
-        m_screen_height = height;
+    glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices,
+                 GL_STATIC_DRAW);
 
-        glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices,
-                     GL_STATIC_DRAW);
-
-        int positionLocation =
-            glGetAttribLocation(m_shader_program, "position");
-        if (positionLocation >= 0) {
-            glEnableVertexAttribArray(0);
-            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-            if (!m_attrib_logged) {
-                m_attrib_logged = true;
-                render_diag_log("gl_attrib position=%d bound_to=0 err=0x%x", positionLocation, gl_drain_error());
-            }
-        } else if (!m_attrib_logged) {
+    int positionLocation =
+        glGetAttribLocation(m_shader_program, "position");
+    if (positionLocation >= 0) {
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        if (!m_attrib_logged) {
             m_attrib_logged = true;
-            render_diag_log("gl_attrib missing position=%d err=0x%x", positionLocation, gl_drain_error());
+            render_diag_log("gl_attrib position=%d bound_to=0 err=0x%x", positionLocation, gl_drain_error());
         }
+    } else if (!m_attrib_logged) {
+        m_attrib_logged = true;
+        render_diag_log("gl_attrib missing position=%d err=0x%x", positionLocation, gl_drain_error());
+    }
 
+    if (size_changed || !m_textures_created) {
         for (int i = 0; i < currentFrameTypePlanesNum; i++) {
             if (m_texture_id[i]) {
                 glDeleteTextures(1, &m_texture_id[i]);
@@ -546,19 +552,20 @@ void GLVideoRenderer::checkAndUpdateScale(int width, int height,
         for (int i = 0; i < currentFrameTypePlanesNum; i++) {
             bindTexture(i);
         }
+        m_textures_created = true;
+    }
 
-        float frameAspect = ((float)m_frame_height / (float)m_frame_width);
-        float screenAspect = ((float)m_screen_height / (float)m_screen_width);
+    float frameAspect = ((float)m_frame_height / (float)m_frame_width);
+    float screenAspect = ((float)m_screen_height / (float)m_screen_width);
 
-        if (frameAspect > screenAspect) {
-            float multiplier = frameAspect / screenAspect;
-            glUniform4f(m_uv_data_location, 0.5f - 0.5f * (1.0f / multiplier),
-                        0.0f, multiplier, 1.0f);
-        } else {
-            float multiplier = screenAspect / frameAspect;
-            glUniform4f(m_uv_data_location, 0.0f,
-                        0.5f - 0.5f * (1.0f / multiplier), 1.0f, multiplier);
-        }
+    if (frameAspect > screenAspect) {
+        float multiplier = frameAspect / screenAspect;
+        glUniform4f(m_uv_data_location, 0.5f - 0.5f * (1.0f / multiplier),
+                    0.0f, multiplier, 1.0f);
+    } else {
+        float multiplier = screenAspect / frameAspect;
+        glUniform4f(m_uv_data_location, 0.0f,
+                    0.5f - 0.5f * (1.0f / multiplier), 1.0f, multiplier);
     }
 }
 

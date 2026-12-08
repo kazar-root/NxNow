@@ -3,6 +3,7 @@
 #include "stream/DecodeQueuePolicy.hpp"
 #include "stream_mode_policy.hpp"
 #include "stream/ffmpeg/AVFrameHolder.hpp"
+#include "h264_access_unit.hpp"
 #include "internal.hpp"
 
 #include <jansson.h>
@@ -82,7 +83,11 @@ void WebRtcSession::decoder_loop() {
             if (!first_decoded_frame_logged_) {
                 first_decoded_frame_logged_ = true;
                 AppendStreamLog("DECODE first_frame frames=" + std::to_string(frame_count) +
-                                " accessUnits=" + std::to_string(access_unit_count));
+                                " accessUnits=" + std::to_string(access_unit_count)
+#if defined(PLATFORM_IOS)
+                                + " source=" + std::string(decoder_ ? decoder_->last_frame_source() : "none")
+#endif
+                                );
             } else if (frame_count - last_logged_frame_count_.load(std::memory_order_relaxed) >= 120) {
                 AppendStreamLog("DECODE frame_progress frames=" + std::to_string(frame_count) +
                                 " accessUnits=" + std::to_string(access_unit_count));
@@ -133,43 +138,76 @@ void WebRtcSession::enqueue_decode_unit(const uint8_t* data, size_t size, uint32
     if (!data || size == 0 || !decoder_running_.load(std::memory_order_acquire))
         return;
 
-    const bool idr = ContainsH264Idr(data, size);
-    std::lock_guard<std::mutex> lock(decoder_queue_mutex_);
+    const auto picture = nxnow::webrtc::ClassifyAccessUnit(video_codec_, data, size);
+    const bool idr = picture == nxnow::webrtc::DecodeRecoveryState::Picture::Idr;
+    uint64_t resumed_without_idr = 0;
+    long long recovered_after_ms = -1;
+    {
+        std::lock_guard<std::mutex> lock(decoder_queue_mutex_);
 
-    const auto tuning = nxnow::video::ResolveStreamMode(settings_.stream_mode, settings_.fps);
-    const size_t kMaxQueuedAccessUnits = tuning.maximum_queued_units;
-    const auto now = std::chrono::steady_clock::now();
-    const bool stale_backlog = !decoder_queue_.empty() &&
-        now - decoder_queue_.front().enqueued_at >=
-            std::chrono::milliseconds(tuning.maximum_queue_delay_ms);
-    if (stale_backlog || decoder_queue_.size() >= kMaxQueuedAccessUnits) {
-        decoder_queue_drops_ += static_cast<int>(decoder_queue_.size());
-        clear_decoder_queue_locked();
-        decoder_recovery_.require_resync();
+        const auto tuning = nxnow::video::ResolveStreamMode(settings_.stream_mode, settings_.fps);
+        const size_t kMaxQueuedAccessUnits = tuning.maximum_queued_units;
+        const auto now = std::chrono::steady_clock::now();
+        const bool stale_backlog = !decoder_queue_.empty() &&
+            now - decoder_queue_.front().enqueued_at >=
+                std::chrono::milliseconds(tuning.maximum_queue_delay_ms);
+        if (stale_backlog || decoder_queue_.size() >= kMaxQueuedAccessUnits) {
+            decoder_queue_drops_ += static_cast<int>(decoder_queue_.size());
+            clear_decoder_queue_locked();
+            decoder_recovery_.require_resync(now);
+        }
+
+        const uint64_t resumed_before = decoder_recovery_.resumed_without_idr();
+        const bool was_waiting = decoder_recovery_.waiting_for_idr();
+        const auto generation = decoder_recovery_.admit(picture, now);
+        if (!generation) {
+            decoder_queue_drops_++;
+            return;
+        }
+        if (was_waiting && picture != nxnow::webrtc::DecodeRecoveryState::Picture::Predicted)
+            recovered_after_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                now - decoder_recovery_.resync_started_at()).count();
+        if (decoder_recovery_.resumed_without_idr() != resumed_before)
+            resumed_without_idr = decoder_recovery_.resumed_without_idr();
+
+        std::vector<uint8_t> buffer;
+        if (!decoder_buffer_pool_.empty()) {
+            buffer = std::move(decoder_buffer_pool_.front());
+            decoder_buffer_pool_.pop_front();
+            decoder_buffer_reuses_.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            decoder_buffer_allocations_.fetch_add(1, std::memory_order_relaxed);
+        }
+        buffer.resize(size);
+        std::memcpy(buffer.data(), data, size);
+        decoder_queue_.push_back({
+            std::move(buffer), idr, rtp_timestamp,
+            now, *generation
+        });
+        AtomicMax(decoder_queue_high_water_, decoder_queue_.size());
+        decoder_queue_cv_.notify_one();
     }
 
-    const auto generation = decoder_recovery_.admit(idr);
-    if (!generation) {
-        decoder_queue_drops_++;
-        return;
+#if defined(NXNOW_MOBILE)
+    // Once per lost picture: how long the picture stayed frozen.
+    if (recovered_after_ms >= 0) {
+        AppendStreamLog(std::string("DECODE recovered by=") + (idr ? "idr" : "intra") +
+                        " waitMs=" + std::to_string(recovered_after_ms) +
+                        " packets=" + std::to_string(packets_received_.load()) +
+                        " frames=" + std::to_string(frames_decoded_.load()));
     }
+#else
+    (void)recovered_after_ms;
+#endif
 
-    std::vector<uint8_t> buffer;
-    if (!decoder_buffer_pool_.empty()) {
-        buffer = std::move(decoder_buffer_pool_.front());
-        decoder_buffer_pool_.pop_front();
-        decoder_buffer_reuses_.fetch_add(1, std::memory_order_relaxed);
-    } else {
-        decoder_buffer_allocations_.fetch_add(1, std::memory_order_relaxed);
+    // Once per lost picture at most: the wait for an IDR has to end first.
+    if (resumed_without_idr != 0) {
+        AppendStreamLog("DECODE resume_without_idr count=" + std::to_string(resumed_without_idr) +
+                        " waitMs=" + std::to_string(
+                            nxnow::webrtc::DecodeRecoveryState::kMaximumIdrWait.count()) +
+                        " packets=" + std::to_string(packets_received_.load()) +
+                        " frames=" + std::to_string(frames_decoded_.load()));
     }
-    buffer.resize(size);
-    std::memcpy(buffer.data(), data, size);
-    decoder_queue_.push_back({
-        std::move(buffer), idr, rtp_timestamp,
-        now, *generation
-    });
-    AtomicMax(decoder_queue_high_water_, decoder_queue_.size());
-    decoder_queue_cv_.notify_one();
 }
 
 
@@ -287,7 +325,14 @@ void WebRtcSession::maybe_recover_rtp_damage() {
 
 void WebRtcSession::request_keyframe(const char* reason) {
     const auto now = std::chrono::steady_clock::now();
+#if defined(NXNOW_MOBILE)
+    // Shorter than the 1 s the decoder waits for an IDR: a loss right after
+    // a request (often the IDR burst itself, damaged on Wi-Fi) gets its own
+    // request in time instead of ending on P-frames with smeared pictures.
+    constexpr auto kMinimumPliInterval = std::chrono::milliseconds(600);
+#else
     constexpr auto kMinimumPliInterval = std::chrono::milliseconds(1500);
+#endif
     if (last_keyframe_request_at_.time_since_epoch().count() != 0 &&
         now - last_keyframe_request_at_ < kMinimumPliInterval) {
         // Keep one coalesced request pending. poll() will retry it after the
@@ -340,7 +385,12 @@ void WebRtcSession::on_video_packet(const PeerVideoPacket& packet) {
     if (!first_video_packet_logged_) {
         first_video_packet_logged_ = true;
         AppendStreamLog("VIDEO first_access_unit size=" + std::to_string(size) +
-                        " idr=" + std::to_string(ContainsH264Idr(data, size) ? 1 : 0) +
+                        " codec=" + nxnow::video::VideoCodecName(video_codec_) +
+                        " idr=" + std::to_string(
+                            (video_codec_ == nxnow::video::VideoCodec::H264
+                                 ? ContainsH264Idr(data, size)
+                                 : nxnow::webrtc::ClassifyAccessUnit(video_codec_, data, size) ==
+                                       nxnow::webrtc::DecodeRecoveryState::Picture::Idr) ? 1 : 0) +
                         " preview=" + HexPreview(data, size));
         log_stream_summary("first_video_packet");
     } else if (packet_count - last_logged_packet_count_ >= 120) {

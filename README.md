@@ -2,7 +2,7 @@
 
 <img src="resources/icon/nxnow-logo-original.png" alt="NxNow logo" width="240" />
 
-# V0.2f NxNow
+# V0.2g NxNow
 
 ### Your PC games. Your Nintendo Switch. Anywhere.
 
@@ -10,7 +10,7 @@
 
 **The best way to play WoW Forever on Nintendo Switch right now! Have fun!**
 
-**Now also on Nintendo Switch 2, iPhone and iPad. Android is coming soon.**
+**Now also on Nintendo Switch 2, iPhone, iPad, Android and Google TV.**
 
 Beautiful design · Multilingual experience · Controller-first navigation · Cloud gaming on the go
 
@@ -19,6 +19,22 @@ Beautiful design · Multilingual experience · Controller-first navigation · Cl
 </div>
 
 ---
+
+## What's new in v0.2g
+
+**NxNow arrives on Android phones, tablets and Google TV**, and the iPhone and iPad version gets much smoother. **Nothing changes on Switch and Switch 2**: the v0.2g release includes their v0.2f files unchanged.
+
+- **NxNow on Android and Google TV.** One file, **`NxNow-Android.apk`**, for phones, tablets, Google TV and Android TV (Android 7.0 or later), with the same on-screen controller as on iPhone. On a TV, the remote moves through the menus and a Bluetooth controller plays. See [Android and Google TV](#android-and-google-tv).
+- **Smoother video on iPhone and iPad.** The device's video chip now decodes the stream.
+- **Choose your video codec on iPhone and iPad.** **Settings › Video codec**: **AV1** (default), **H.265** or **H.264**. AV1 needs an iPhone 15 Pro or later, or an iPad with an M3 chip or newer; other devices switch to H.265 by themselves, and H.264 is the last resort.
+- **No more frozen picture on sign-in pages**, **clean sound** without clicks, and **a normal volume** (a percentage, 100 % by default) on phones and tablets.
+- **Clean picture edges.** The sides of the picture stay black instead of showing stretched pixels.
+- **Mouse mode by default** on a phone or tablet without a controller, ready for launcher sign-in.
+- **View and Menu are separate buttons** on the on-screen controller: move, resize or hide each one on its own. **A quick tap on View now reaches the game**, for example to open Diablo's map.
+
+**The iPhone, iPad and Android versions identify this release as 0.2.6.** The Switch NROs remain 0.2.5 (v0.2f).
+
+> **Have fun!**
 
 ## What's new in v0.2f
 
@@ -175,13 +191,21 @@ NxNow for iPhone and iPad (iOS 15 or later) is distributed as an unsigned **`NxN
 
 With a free Apple ID, apps installed this way must be refreshed every 7 days.
 
-### Android
+### Android and Google TV
 
-The Android version, with the same on-screen controller, is coming in a next update.
+NxNow for Android (7.0 or later) is distributed as **`NxNow-Android.apk`**, outside the Play Store. The same file works on phones, tablets, Google TV and Android TV, in 64-bit and 32-bit.
+
+1. Download **`NxNow-Android.apk`** from the [latest Releases](https://github.com/kazar-root/NxNow/releases). On a TV, copy it with a USB drive and a file manager, or with an app such as *Send Files to TV* or *Downloader*.
+2. Open it and allow that app to install unknown apps when Android asks. If Play Protect warns you, choose **Install anyway**.
+3. Open NxNow and sign in to NVIDIA as on the Switch.
+
+On a TV, NxNow appears on the home screen with its banner. The remote moves through the menus and **Back** goes back; play with a Bluetooth controller. **ZR + R3** opens the TV's keyboard to type in a game. The on-screen controller and the **Screen notch** option are not shown on a TV.
+
+Updates install over the previous version and keep your account and settings.
 
 ### On a touchscreen
 
-On iPhone and iPad, the on-screen controller appears once the game is on screen, and steps aside while a controller is connected.
+On iPhone, iPad and Android phones and tablets, the on-screen controller appears once the game is on screen, and steps aside while a controller is connected. Without a controller, a game starts in **Mouse** mode, for launcher sign-in. View and Menu are separate controls: move, resize or hide each one on its own.
 
 | On screen | Action |
 | --- | --- |
@@ -252,6 +276,6 @@ NxNow is an **unofficial, independent homebrew application**. It is not affiliat
 
 NxNow **does not include or grant games, game licenses, or GeForce NOW subscriptions**. A valid NVIDIA account and applicable service access, game entitlements, storefront accounts, and regional availability are required. Service behavior, queue times, and supported titles may change.
 
-The application's MIT-licensed source code retains the [repository's MIT license](LICENSE), including the original copyright notices and notices for NxNow modifications. The iPhone and iPad version includes the touch controller of my LunaONE project (`app/src/input/touch_gamepad.*`, `touch_pad_paint.hpp`), licensed under GPL-3.0-only: **that version is distributed under GPL-3.0**. Third-party components remain subject to their respective licenses. The bundled FFmpeg build uses `--enable-gpl`; distribution of the combined NRO is subject to the corresponding GPL obligations. **Do not remove original third-party notices or assume the MIT license alone covers every distributed binary.**
+The application's MIT-licensed source code retains the [repository's MIT license](LICENSE), including the original copyright notices and notices for NxNow modifications. The iPhone, iPad and Android versions include the touch controller of my LunaONE project (`app/src/input/touch_gamepad.*`, `touch_pad_paint.hpp`), licensed under GPL-3.0-only: **those versions are distributed under GPL-3.0**. Third-party components remain subject to their respective licenses. The bundled FFmpeg build uses `--enable-gpl`; distribution of the combined NRO is subject to the corresponding GPL obligations. **Do not remove original third-party notices or assume the MIT license alone covers every distributed binary.**
 
-Before redistribution, consult [NOTICE.md](NOTICE.md), the [third-party licenses](licenses/), [dependency documentation](docs/DEPENDENCIES.md), and any separate notices for the HOME shortcut installer at `tools/nxnow-forwarder-installer/`. Building the iPhone and iPad version is described in [docs/MOBILE.md](docs/MOBILE.md).
+Before redistribution, consult [NOTICE.md](NOTICE.md), the [third-party licenses](licenses/), [dependency documentation](docs/DEPENDENCIES.md), and any separate notices for the HOME shortcut installer at `tools/nxnow-forwarder-installer/`. Building the iPhone, iPad and Android versions is described in [docs/MOBILE.md](docs/MOBILE.md).

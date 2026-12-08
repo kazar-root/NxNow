@@ -255,7 +255,7 @@ class TouchGamepad
     // "w-dpad" (screen on its side) or "t-dpad" (upright) → placement.
     std::map<std::string, Placement> custom_;
     // Parts hidden in game, in both orientations, by their index.
-    std::array<bool, 18> hidden_ {};
+    std::array<bool, 19> hidden_ {};
 
     bool editing_ = false;
     int selected_ = -1;

@@ -6,6 +6,9 @@
 #include "stream/ffmpeg/AVFrameHolder.hpp"
 #include "borealis/core/logger.hpp"
 #include "internal.hpp"
+#if defined(PLATFORM_IOS)
+#include "platform/mobile_platform.hpp"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -27,6 +30,19 @@ using namespace nxnow::webrtc::internal;
 
 namespace
 {
+
+int VideoFormatFor(nxnow::video::VideoCodec codec)
+{
+    switch (codec) {
+        case nxnow::video::VideoCodec::AV1:
+            return VIDEO_FORMAT_AV1_MAIN8;
+        case nxnow::video::VideoCodec::H265:
+            return VIDEO_FORMAT_H265;
+        case nxnow::video::VideoCodec::H264:
+            break;
+    }
+    return VIDEO_FORMAT_H264;
+}
 
 constexpr const char* kNvdecActiveMarker =
     "sdmc:/switch/NXNow/nvdec_active.marker";
@@ -107,24 +123,37 @@ WebRtcSession::WebRtcSession(
     auto_safe_mode_used_ = previous_nvdec_crash;
     const bool force_software = settings_.video_backend == "Software" ||
                                 previous_nvdec_crash;
-    decoder_ = std::make_unique<FFmpegVideoDecoder>(settings_.image_quality_mode);
-    decoder_setup_result_ = decoder_->setup(
-        VIDEO_FORMAT_H264, settings_.width, settings_.height, settings_.fps, nullptr,
-        force_software ? VIDEO_DECODER_FORCE_SOFTWARE : VIDEO_DECODER_PREFER_HARDWARE);
+#if defined(PLATFORM_IOS)
+    // AV1, then H.265, then H.264, as far as the video chip goes. Only H.264
+    // has a software decoder: the last resort.
+    if (!force_software)
+        video_codec_ = nxnow::video::ResolveVideoCodec(
+            nxnow::video::ParseVideoCodec(settings_.codec), nxnow::mobile::DecodesInHardware);
+#endif
+    decoder_setup_result_ = setup_video_decoder(video_codec_, force_software);
+    while (decoder_setup_result_ != 0 && video_codec_ != nxnow::video::VideoCodec::H264) {
+        video_codec_ = video_codec_ == nxnow::video::VideoCodec::AV1
+            ? nxnow::video::VideoCodec::H265 : nxnow::video::VideoCodec::H264;
+        decoder_setup_result_ = setup_video_decoder(video_codec_, false);
+    }
 
     if (decoder_setup_result_ != 0 && !force_software) {
         hardware_decoder_setup_result_ = decoder_setup_result_;
-        decoder_->cleanup();
-        decoder_ = std::make_unique<FFmpegVideoDecoder>(settings_.image_quality_mode);
-        decoder_setup_result_ = decoder_->setup(
-            VIDEO_FORMAT_H264, settings_.width, settings_.height, settings_.fps, nullptr,
-            VIDEO_DECODER_FORCE_SOFTWARE);
+        decoder_setup_result_ = setup_video_decoder(nxnow::video::VideoCodec::H264, true);
         decoder_fallback_used_ = decoder_setup_result_ == 0;
     }
 
 #if defined(__SWITCH2__)
     if (decoder_setup_result_ == 0)
         video_backend_name_ = "FFmpeg-SW-3T/Vulkan-upload";
+#elif defined(PLATFORM_IOS)
+    if (decoder_setup_result_ == 0 && decoder_->uses_videotoolbox())
+        video_backend_name_ = std::string("VideoToolbox-") +
+            nxnow::video::VideoCodecName(video_codec_) + "/OpenGL-upload";
+    else if (decoder_setup_result_ == 0)
+        video_backend_name_ = decoder_fallback_used_
+            ? "FFmpeg-SW-3T/OpenGL-upload(auto-fallback)"
+            : "FFmpeg-SW-3T/OpenGL-upload";
 #elif !defined(USE_DK_RENDERER)
     if (decoder_setup_result_ == 0)
         video_backend_name_ = "FFmpeg-SW-3T/OpenGL-upload";
@@ -145,13 +174,39 @@ WebRtcSession::WebRtcSession(
         nvdec_marker_owned_ = CreateNvdecCrashMarker();
 }
 
+int WebRtcSession::setup_video_decoder(nxnow::video::VideoCodec codec, bool force_software) {
+    if (decoder_)
+        decoder_->cleanup();
+    decoder_ = std::make_unique<FFmpegVideoDecoder>(settings_.image_quality_mode);
+    return decoder_->setup(
+        VideoFormatFor(codec), settings_.width, settings_.height, settings_.fps, nullptr,
+        force_software ? VIDEO_DECODER_FORCE_SOFTWARE : VIDEO_DECODER_PREFER_HARDWARE);
+}
+
+void WebRtcSession::fall_back_to_h264(const char* reason) {
+    AppendStreamLog(std::string("VIDEO codec_fallback from=") +
+                    nxnow::video::VideoCodecName(video_codec_) + " to=H264 reason=" +
+                    (reason ? reason : "unknown"));
+    video_codec_ = nxnow::video::VideoCodec::H264;
+    decoder_setup_result_ = setup_video_decoder(video_codec_, false);
+    if (decoder_setup_result_ != 0) {
+        hardware_decoder_setup_result_ = decoder_setup_result_;
+        decoder_setup_result_ = setup_video_decoder(video_codec_, true);
+        decoder_fallback_used_ = decoder_setup_result_ == 0;
+    }
+    if (pc_)
+        peer_connection_set_video_codec(pc_, CODEC_H264);
+}
+
 WebRtcSession::~WebRtcSession() {
     stop();
 }
 
 void WebRtcSession::setup_peer_connection() {
     PeerConfiguration config = {};
-    config.video_codec = CODEC_H264;
+    config.video_codec = video_codec_ == nxnow::video::VideoCodec::AV1 ? CODEC_AV1
+                       : video_codec_ == nxnow::video::VideoCodec::H265 ? CODEC_H265
+                       : CODEC_H264;
     config.audio_codec = CODEC_OPUS;
     config.datachannel = DATA_CHANNEL_STRING;
     config.video_reorder_max_hold_ms =
@@ -205,6 +260,8 @@ void WebRtcSession::start() {
                     " iceServers=" + std::to_string(ice_servers_.size()));
     AppendStreamLog("VIDEO backend=" + video_backend_name_ +
                     " requested=" + settings_.video_backend +
+                    " codec=" + nxnow::video::VideoCodecName(video_codec_) +
+                    " requestedCodec=" + settings_.codec +
                     " fallback=" + std::to_string(decoder_fallback_used_ ? 1 : 0) +
                     " crashSafeMode=" + std::to_string(auto_safe_mode_used_ ? 1 : 0) +
                     " decoderSetup=" + std::to_string(decoder_setup_result_) +

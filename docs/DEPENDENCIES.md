@@ -10,7 +10,7 @@ Le fichier `CMakeLists.txt` décrit les cibles et options effectivement utilisé
 Les bibliothèques statiques de `extern/ffmpeg` annoncent la version
 `N-117227-ge932809b8f`, avec `--enable-gpl` et le backend `nvtegra` pour Horizon.
 Sources du fork : https://github.com/averne/FFmpeg/tree/e932809b8f
-Une archive de ce commit accompagne chaque release, dont v0.2.5 (v0.2f).
+Une archive de ce commit accompagne chaque release qui contient les NRO, dont v0.2.6 (v0.2g).
 Consulter `licenses/FFmpeg-LICENSE.md`, `licenses/FFmpeg-GPL-2.0.txt` et les notices du fork.
 
 La configuration extraite de la bibliothèque est conservée dans `ffmpeg-configure.txt`.
@@ -30,6 +30,7 @@ Les licences des polices, Material Icons et des composants du raccourci HOME fig
 Le code de l'application reste sous MIT. Le NRO combiné avec ce FFmpeg est distribué
 avec GPL-3.0 et les notices des composants ; la licence MIT d'origine est conservée.
 Les sources de NxNow correspondant au NRO v0.2f sont celles du tag `v0.2.5` de ce dépôt.
+La release v0.2g (tag `v0.2.6`) reprend ces NRO sans changement.
 
 ## Version Switch 2
 
@@ -61,17 +62,21 @@ FFmpeg (`extern/ffmpeg`) : il n'y a pas de décodage NVDEC sur Switch 2. Les rac
 menu HOME ne sont pas proposés, car leur installation demande les patchs de signature
 d'Atmosphère.
 
-## Version iPhone et iPad
+## Versions iPhone, iPad et Android
 
-`cmake/mobile.cmake` (option CMake `-DPLATFORM_IOS=ON`) produit `NxNow-iOS.ipa` ; la
-construction est décrite dans [MOBILE.md](MOBILE.md). La version Android est en préparation. Borealis y tourne sur SDL3 et OpenGL ES 3, la vidéo est décodée en
-logiciel par FFmpeg (H.264 et HEVC) et dessinée par `GLVideoRenderer`. Les sources des
-bibliothèques sont dans `third_party/mobile/` et `extern/libpeer/third_party/` :
+`cmake/mobile.cmake` (options CMake `-DPLATFORM_IOS=ON` et `-DPLATFORM_ANDROID=ON`) produit
+`NxNow-iOS.ipa` et `NxNow-Android.apk` (téléphones, tablettes et Google TV) ; la construction
+est décrite dans [MOBILE.md](MOBILE.md). Borealis y tourne sur SDL3 et OpenGL ES 3, et la
+vidéo est dessinée par `GLVideoRenderer`. Sur iPhone et iPad, FFmpeg décode l'AV1, le H.265
+ou le H.264 par VideoToolbox (la puce vidéo de l'appareil) ; sur Android, il décode le H.264
+en logiciel. Les sources des bibliothèques sont dans `third_party/mobile/` et
+`extern/libpeer/third_party/` :
 
 | Composant | Rôle dans NxNow | Licence | Source |
 | --- | --- | --- | --- |
 | SDL3 (fork XITRIX, `cca2894a`) | Fenêtre, entrées, audio, micro | zlib | `third_party/mobile/SDL3-XITRIX-cca2894a.tar.gz` |
-| FFmpeg 7.1.2 (sans `--enable-gpl`) | Décodage vidéo logiciel | LGPL-2.1-or-later | `third_party/mobile/ffmpeg-7.1.2.tar.xz` |
+| FFmpeg 8.0.4 (iOS, sans `--enable-gpl`) | Décodage vidéo VideoToolbox et logiciel | LGPL-2.1-or-later | `third_party/mobile/ffmpeg-8.0.4.tar.xz` |
+| FFmpeg 7.1.2 (Android, sans `--enable-gpl`) | Décodage vidéo logiciel | LGPL-2.1-or-later | `third_party/mobile/ffmpeg-7.1.2.tar.xz` |
 | curl 8.16.0 | HTTPS | curl (MIT-like) | `third_party/mobile/curl-8.16.0.tar.xz` |
 | opus 1.6.1 | Son du jeu et micro | BSD-3-Clause | `third_party/mobile/opus-1.6.1.tar.gz` |
 | jansson 2.14 | JSON | MIT | `third_party/mobile/jansson-2.14.tar.gz` |
@@ -81,4 +86,5 @@ bibliothèques sont dans `third_party/mobile/` et `extern/libpeer/third_party/` 
 | Manette tactile de LunaONE | Manette à l'écran | GPL-3.0-only | `app/src/input/touch_gamepad.*`, `touch_pad_paint.hpp` |
 
 L'IPA est publiée sans signature : AltStore ou Sideloadly la signent avec l'identifiant Apple
-du joueur.
+du joueur. L'APK est signé avec la clé de publication NxNow, qui n'est jamais publiée :
+Android n'installe une mise à jour que par-dessus une application signée avec la même clé.

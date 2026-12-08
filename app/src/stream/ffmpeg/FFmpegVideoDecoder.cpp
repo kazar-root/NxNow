@@ -68,6 +68,12 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
     m_uses_hardware_frames =
         (dr_flags & VIDEO_DECODER_PREFER_HARDWARE) != 0 &&
         (dr_flags & VIDEO_DECODER_FORCE_SOFTWARE) == 0;
+#if defined(PLATFORM_IOS)
+    // The video chip decodes; each picture is then copied to memory for the
+    // OpenGL renderer. If VideoToolbox refuses a stream, FFmpeg decodes it
+    // in software by itself.
+    m_videotoolbox = (dr_flags & VIDEO_DECODER_FORCE_SOFTWARE) == 0;
+#endif
 
     std::string format;
     switch (video_format) {
@@ -130,7 +136,17 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
 #endif
         m_decoder = avcodec_find_decoder(AV_CODEC_ID_H264);
     } else if (video_format & VIDEO_FORMAT_MASK_H265) {
+#if defined(PLATFORM_IOS)
+        // VideoToolbox frames are copied to memory: no zero-copy frames.
+        m_uses_hardware_frames = false;
+#endif
         m_decoder = avcodec_find_decoder(AV_CODEC_ID_HEVC);
+#if defined(PLATFORM_IOS)
+    } else if (video_format & (VIDEO_FORMAT_AV1_MAIN8 | VIDEO_FORMAT_AV1_MAIN10)) {
+        // FFmpeg's AV1 decoder only runs on a hardware decoder (VideoToolbox).
+        m_uses_hardware_frames = false;
+        m_decoder = avcodec_find_decoder(AV_CODEC_ID_AV1);
+#endif
     } else {
         // Unsupported decoder type
     }
@@ -180,6 +196,9 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
             ? AV_HWDEVICE_TYPE_NVTEGRA : AV_HWDEVICE_TYPE_NONE;
 #elif defined(PLATFORM_ANDROID)
         AVHWDeviceType hwType = AV_HWDEVICE_TYPE_MEDIACODEC;
+#elif defined(PLATFORM_IOS)
+        AVHWDeviceType hwType = m_videotoolbox
+            ? AV_HWDEVICE_TYPE_VIDEOTOOLBOX : AV_HWDEVICE_TYPE_NONE;
 #elif defined(PLATFORM_APPLE)
         AVHWDeviceType hwType = AV_HWDEVICE_TYPE_VIDEOTOOLBOX;
 #else
@@ -426,8 +445,17 @@ AVFrame* FFmpegVideoDecoder::get_frame(bool native_frame, int& decode_error) {
         }
 #endif
 
-        // Copy hardware frame into software frame
         av_frame_unref(resultFrame);
+#if defined(PLATFORM_IOS)
+        // VideoToolbox refused the stream and FFmpeg decoded this picture
+        // in software: it is already in memory.
+        m_last_frame_hardware = decodeFrame->hw_frames_ctx != nullptr;
+        if (!m_last_frame_hardware) {
+            av_frame_move_ref(resultFrame, decodeFrame);
+        } else
+#endif
+        {
+        // Copy hardware frame into software frame
         if ((err = av_hwframe_transfer_data(resultFrame, decodeFrame, 0)) < 0) {
             char a[AV_ERROR_MAX_STRING_SIZE] = { 0 };
             brls::Logger::error("FFmpeg: Error transferring the data to system memory with error {}",  av_make_error_string(a, AV_ERROR_MAX_STRING_SIZE, err));
@@ -436,6 +464,7 @@ AVFrame* FFmpegVideoDecoder::get_frame(bool native_frame, int& decode_error) {
         }
 
         av_frame_copy_props(resultFrame, decodeFrame);
+        }
 #endif
     } else {
         resultFrame = decodeFrame;

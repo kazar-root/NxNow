@@ -4,6 +4,9 @@
 #include "membership_tier_policy.hpp"
 #include "controls_help_view.hpp"
 #include "ui_helpers.hpp"
+#if defined(NXNOW_MOBILE)
+#include "platform/mobile_platform.hpp"
+#endif
 
 namespace nxnow
 {
@@ -45,6 +48,24 @@ void SettingsTab::BuildStreamPage()
             [this] { return BitrateValue(draft_settings_.bitrate_kbps); },
             [this](brls::View* view) { return CycleBitrate(view); }));
     }
+#if defined(PLATFORM_IOS)
+    stream->addView(MakeOptionRow("Video codec",
+        "AV1 gives the best picture for the same bitrate but needs an iPhone 15 Pro, an iPad or Mac with an M3 chip, or newer: other devices use H.265. H.264 is the last resort. The video chip decodes all three. Applied to the next game launch.",
+        [this] {
+            const auto wanted = video::ParseVideoCodec(draft_settings_.codec);
+            const auto used = video::ResolveVideoCodec(wanted, mobile::DecodesInHardware);
+            std::string label = video::VideoCodecLabel(wanted);
+            if (used != wanted)
+                label += std::string(" → ") + video::VideoCodecLabel(used);
+            return label;
+        },
+        [this](brls::View*) {
+            draft_settings_.codec = video::VideoCodecName(
+                video::NextVideoCodec(video::ParseVideoCodec(draft_settings_.codec)));
+            MarkDirty();
+            return true;
+        }));
+#endif
     content_container_->addView(stream);
 }
 
@@ -63,7 +84,11 @@ void SettingsTab::BuildPreferencesPage()
         [this] { return draft_settings_.audio_enabled ? "Enabled" : "Muted"; },
         [this](brls::View* view) { return ToggleAudio(view); }));
     controls->addView(MakeOptionRow("Volume", "Adjust stream audio volume.",
+#if defined(NXNOW_MOBILE)
+        [this] { return std::to_string(draft_settings_.audio_volume) + " %"; },
+#else
         [this] { return std::to_string(draft_settings_.audio_volume / 100) + "x"; },
+#endif
         [this](brls::View* view) { return CycleAudioVolume(view); }));
     controls->addView(MakeOptionRow("Microphone",
 #if defined(NXNOW_MOBILE)
@@ -90,6 +115,9 @@ void SettingsTab::BuildPreferencesPage()
 #if defined(NXNOW_MOBILE)
 void SettingsTab::BuildTouchSections()
 {
+    // A TV has neither a notch nor a touchscreen; its keyboard stays (ZR + R3).
+    const bool television = mobile::IsTelevision();
+    if (!television) {
     auto* screen = MakeSection("Screen");
     screen->addView(MakeOptionRow("Screen notch",
         "Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.",
@@ -127,6 +155,7 @@ void SettingsTab::BuildTouchSections()
                                  &StreamSettings::touch_toggle_opacity);
         }));
     content_container_->addView(touch);
+    }
 
     auto* keyboard = MakeSection("Virtual keyboard");
     keyboard->addView(MakeOptionRow("Virtual keyboard",
