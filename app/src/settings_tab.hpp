@@ -93,6 +93,13 @@ class SettingsTab : public brls::Box
     bool CycleQueueNotifyThreshold(brls::View* view);
     bool ChooseInterfaceLanguage(brls::View* view);
     bool ChooseMouseSpeed(brls::View* view);
+#if defined(NXNOW_MOBILE)
+    // iPhone, iPad and Android: the touch controller and virtual keyboard rows.
+    void BuildTouchSections();
+    bool ToggleOption(bool StreamSettings::*option);
+    bool ChoosePercent(const std::string& title, std::vector<int> values, int StreamSettings::*option);
+    bool ChooseTouchLayout(brls::View* view);
+#endif
     bool ShowHomeScreenHelp(brls::View* view);
     bool CheckForUpdates(brls::View* view);
     bool update_check_running_ = false;

@@ -1,0 +1,48 @@
+#pragma once
+
+// iPhone, iPad and Android support. Only built when NXNOW_MOBILE is defined.
+
+#include <string>
+#include <string_view>
+
+namespace nxnow::mobile
+{
+
+// Makes the app's private data folder the current directory. NxNow's data
+// paths ("sdmc:/switch/NXNow/...") are then relative paths inside it, so the
+// account, settings and logs keep the layout they have on the Switch.
+bool EnterDataDirectory(std::string& error);
+
+// A file bundled with the app (the Switch's RomFS), e.g. "certs/x.pem".
+// Empty when the file is missing. The data stays valid for the app's lifetime.
+std::string_view BundledFile(const char* path);
+
+// The system keyboard, for typing into a game: no autocorrection, no
+// capitals added, Return sends the text. False when it cannot open.
+bool StartTextInput();
+void StopTextInput();
+bool TextInputActive();
+bool ScreenKeyboardShown();
+
+// The part of the safe area (notch, rounded corners, home bar) the interface
+// still covers, as insets in interface units, and how many of those units
+// make a point (iOS) or a density-independent pixel (Android).
+struct ScreenInsets
+{
+    float left = 0, top = 0, right = 0, bottom = 0;
+    float units_per_point = 1;
+    // A tablet: its points are larger, so the controls are capped smaller.
+    bool tablet = false;
+};
+ScreenInsets ReadScreenInsets();
+
+// A finger's position as SDL gives it (0 to 1 across the window), in
+// interface units.
+void FingerToInterface(float window_x, float window_y, float& x, float& y);
+
+// The notch setting: true keeps the interface and the game inside the safe
+// area (a slightly smaller picture, nothing under the notch); false uses the
+// whole screen. Applied at once, and again when the safe area changes.
+void SetAvoidNotch(bool avoid);
+
+} // namespace nxnow::mobile

@@ -10,6 +10,8 @@
 
 **The best way to play WoW Forever on Nintendo Switch right now! Have fun!**
 
+**Now also on Nintendo Switch 2, iPhone and iPad. Android is coming soon.**
+
 Beautiful design · Multilingual experience · Controller-first navigation · Cloud gaming on the go
 
 [**Download NxNow**](https://github.com/kazar-root/NxNow/releases) · [**Report an issue**](https://github.com/kazar-root/NxNow/issues) · [**Discover LunaNX**](https://github.com/kazar-root/LunaNX)
@@ -20,13 +22,19 @@ Beautiful design · Multilingual experience · Controller-first navigation · Cl
 
 ## What's new in v0.2f
 
-Two new things in this update: **a version for Nintendo Switch 2** and **microphone support**.
+**New platforms: Nintendo Switch 2, iPhone and iPad, with Android coming next**, plus **microphone support**.
 
 - **NxNow now runs on Nintendo Switch 2.** Download **`NxNow-Switch2.nro`** for a Switch 2. **`NxNow.nro`** remains the version for Switch, Switch OLED and Switch Lite. See [Nintendo Switch 2](#nintendo-switch-2) for installation and differences.
-- **Talk in your games with a microphone.** Connect a headset with a microphone to the console, then set **Settings › Advanced options › Controls & audio › Microphone** to **Enabled**. Your voice is sent to the game from the next launch. See [Microphone](#microphone).
-- **The microphone is off by default.** Nothing is captured until you turn it on, and only while a game is streaming. Both versions include it.
+- **NxNow on iPhone and iPad, with a virtual gamepad.** The phone and tablet version adds an on-screen controller: **play GeForce NOW games without a controller, using only your touchscreen**, in addition to the Switch version! A Bluetooth or USB controller works too: the on-screen one steps aside while it is connected. See [iPhone and iPad](#iphone-and-ipad) and [On a touchscreen](#on-a-touchscreen).
+- **Android is next.** The Android version, with the same on-screen controller, is coming in a next update.
+- **A touch controller you can make your own.** Xbox layout with two sticks, D-pad, A B X Y, bumpers, triggers, View and Menu. Hold the small controller button at the top of the screen to move, resize or hide each control. Size, opacity and the buttons at the top are also in **Settings › Advanced options**.
+- **Sign in to launchers by touch.** The **Mouse** and **Touch** buttons at the top of the screen turn your finger into the mouse, for the EA app, Battle.net and other launchers, and **ABC** opens your phone's keyboard to type.
+- **Talk in your games with a microphone.** On Switch, connect a headset with a microphone to the console; on a phone or tablet, its own microphone or headset is used. Then set **Settings › Advanced options › Controls & audio › Microphone** to **Enabled**. Your voice is sent to the game from the next launch. See [Microphone](#microphone).
+- **The microphone is off by default.** Nothing is captured until you turn it on, and only while a game is streaming. Every version includes it.
 
 All the improvements from v0.2e are included. **The application and hbmenu identify this release as 0.2.5.**
+
+> **Have fun!**
 
 ## What's new in v0.2e
 
@@ -157,10 +165,39 @@ Differences from the Switch version:
 - The interface follows the console's display: 1080p in handheld mode, and the TV output when docked.
 - HOME Menu shortcuts are not available: installing them needs Atmosphère's signature patches.
 
+### iPhone and iPad
+
+NxNow for iPhone and iPad (iOS 15 or later) is distributed as an unsigned **`NxNow-iOS.ipa`**, outside the App Store.
+
+1. Download **`NxNow-iOS.ipa`** from the [latest Releases](https://github.com/kazar-root/NxNow/releases).
+2. Install it with a sideloading tool that signs apps with your own Apple ID, such as **AltStore** or **Sideloadly**.
+3. Open NxNow and sign in to NVIDIA as on the Switch.
+
+With a free Apple ID, apps installed this way must be refreshed every 7 days.
+
+### Android
+
+The Android version, with the same on-screen controller, is coming in a next update.
+
+### On a touchscreen
+
+On iPhone and iPad, the on-screen controller appears once the game is on screen, and steps aside while a controller is connected.
+
+| On screen | Action |
+| --- | --- |
+| **Controller button** (top) | Show or hide the on-screen controller |
+| **Hold the controller button** | Move, resize or hide each control |
+| **ABC** | Open or close your device's keyboard |
+| **Mouse** | The left stick moves the pointer, **RT / LT** click, and a tap on the game clicks where you touch. Tap again for the controller |
+| **Touch** | The controller hides and the whole screen clicks where you touch, for launchers and sign-in screens. Tap again for the controller |
+| **Hold View + Menu** | Leave the game |
+
+**Settings › Advanced options** also has the controller's size and opacity, the keyboard button, and **Screen notch**: **Avoid it** keeps the app and the game clear of the notch, **Full screen** uses the whole screen.
+
 ### Microphone
 
-1. Connect a headset with a microphone to the console: to the headphone jack, or a USB headset.
-2. In NxNow, open **Settings › Advanced options › Controls & audio**, set **Microphone** to **Enabled**, then save.
+1. On Switch, connect a headset with a microphone to the console: to the headphone jack, or a USB headset. On a phone or tablet, its own microphone or headset is used.
+2. In NxNow, open **Settings › Advanced options › Controls & audio**, set **Microphone** to **Enabled**, then save. On a phone or tablet, allow NxNow to use the microphone when asked.
 3. Launch your game. In its voice-chat options, choose the default microphone.
 
 Voice chat works in games that support it. If the headset is connected after the game starts, NxNow detects it within a few seconds.
@@ -203,7 +240,7 @@ A very special thank-you to **[Blade-Punisher and SwitchNOW](https://github.com/
 
 Thank you to **[XITRIX](https://github.com/XITRIX)**, whose Moonlight-Switch and Borealis work brought Switch 2 support (Vulkan rendering, SDL3 window, Switch 2 input), and to **Zak Thompson**, whose Switch 2 port of LunaNX is the basis of the NxNow Switch 2 build.
 
-My thanks also go to the developers of **OpenNOW / OpenCloudGaming** and the open-source communities and maintainers behind **devkitPro, libnx, Deko3D, Borealis, FFmpeg, and libpeer**. Their work and contributions make projects like this possible. All applicable original authorship and copyright notices must be preserved.
+My thanks also go to the developers of **OpenNOW / OpenCloudGaming** and the open-source communities and maintainers behind **devkitPro, libnx, Deko3D, Borealis, SDL, FFmpeg, and libpeer**. Their work and contributions make projects like this possible. All applicable original authorship and copyright notices must be preserved.
 
 And of course, thank you to everyone who tests NxNow, shares feedback, reports bugs, and helps the project grow.
 
@@ -215,6 +252,6 @@ NxNow is an **unofficial, independent homebrew application**. It is not affiliat
 
 NxNow **does not include or grant games, game licenses, or GeForce NOW subscriptions**. A valid NVIDIA account and applicable service access, game entitlements, storefront accounts, and regional availability are required. Service behavior, queue times, and supported titles may change.
 
-The application's MIT-licensed source code retains the [repository's MIT license](LICENSE), including the original copyright notices and notices for NxNow modifications. Third-party components remain subject to their respective licenses. The bundled FFmpeg build uses `--enable-gpl`; distribution of the combined NRO is subject to the corresponding GPL obligations. **Do not remove original third-party notices or assume the MIT license alone covers every distributed binary.**
+The application's MIT-licensed source code retains the [repository's MIT license](LICENSE), including the original copyright notices and notices for NxNow modifications. The iPhone and iPad version includes the touch controller of my LunaONE project (`app/src/input/touch_gamepad.*`, `touch_pad_paint.hpp`), licensed under GPL-3.0-only: **that version is distributed under GPL-3.0**. Third-party components remain subject to their respective licenses. The bundled FFmpeg build uses `--enable-gpl`; distribution of the combined NRO is subject to the corresponding GPL obligations. **Do not remove original third-party notices or assume the MIT license alone covers every distributed binary.**
 
-Before redistribution, consult [NOTICE.md](NOTICE.md), the [third-party licenses](licenses/), [dependency documentation](docs/DEPENDENCIES.md), and any separate notices for the HOME shortcut installer at `tools/nxnow-forwarder-installer/`.
+Before redistribution, consult [NOTICE.md](NOTICE.md), the [third-party licenses](licenses/), [dependency documentation](docs/DEPENDENCIES.md), and any separate notices for the HOME shortcut installer at `tools/nxnow-forwarder-installer/`. Building the iPhone and iPad version is described in [docs/MOBILE.md](docs/MOBILE.md).

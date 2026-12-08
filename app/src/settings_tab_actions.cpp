@@ -594,6 +594,58 @@ bool SettingsTab::ToggleAudio(brls::View* view)
     return true;
 }
 
+#if defined(NXNOW_MOBILE)
+bool SettingsTab::ToggleOption(bool StreamSettings::*option)
+{
+    draft_settings_.*option = !(draft_settings_.*option);
+    MarkDirty();
+    return true;
+}
+
+bool SettingsTab::ChoosePercent(const std::string& title, std::vector<int> values, int StreamSettings::*option)
+{
+    std::vector<std::string> labels;
+    int selected = 0;
+    for (std::size_t i = 0; i < values.size(); ++i)
+    {
+        labels.push_back(std::to_string(values[i]) + " %");
+        if (values[i] == draft_settings_.*option)
+            selected = static_cast<int>(i);
+    }
+    const auto alive = alive_;
+    auto* dropdown = new brls::Dropdown(Tr(title), labels,
+        [this, alive, values = std::move(values), option](int index) {
+            if (!alive->load() || index < 0 || static_cast<std::size_t>(index) >= values.size())
+                return;
+            draft_settings_.*option = values[static_cast<std::size_t>(index)];
+            MarkDirty();
+        }, selected);
+    brls::Application::pushActivity(new brls::Activity(dropdown));
+    return true;
+}
+
+bool SettingsTab::ChooseTouchLayout(brls::View*)
+{
+    const auto alive = alive_;
+    auto* dropdown = new brls::Dropdown(Tr("Touch controller layout"), {Tr("Default"), Tr("Customized")},
+        [this, alive](int index) {
+            if (!alive->load())
+                return;
+            if (index == 0 && !draft_settings_.touch_layout.empty())
+            {
+                draft_settings_.touch_layout.clear();
+                MarkDirty();
+            }
+            else if (index == 1 && draft_settings_.touch_layout.empty())
+            {
+                brls::Application::notify(Tr("Customize it in a game: hold the controller button at the top of the screen."));
+            }
+        }, draft_settings_.touch_layout.empty() ? 0 : 1);
+    brls::Application::pushActivity(new brls::Activity(dropdown));
+    return true;
+}
+#endif
+
 bool SettingsTab::ToggleMicrophone(brls::View* view)
 {
     (void)view;

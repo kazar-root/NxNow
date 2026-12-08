@@ -36,6 +36,21 @@ struct StreamSettings
     int mouse_speed_percent = 100;
     // Runtime launch snapshot, always derived from console keyboard settings.
     std::string keyboard_layout = "auto";
+    // iPhone, iPad and Android: the on-screen controller, as its editor
+    // leaves it (size and opacities in percent, places of its parts). Off,
+    // nothing of it shows. The virtual keyboard is the system's; its « ABC »
+    // button sits beside the controller's show/hide button.
+    bool touch_controls = true;
+    bool virtual_keyboard = true;
+    bool keyboard_button = true;
+    // Phones with a notch: the interface and the game stay inside the safe
+    // area (a slightly smaller picture). Off: the whole screen.
+    bool avoid_notch = true;
+    int touch_size = 100;
+    int touch_opacity = 60;
+    int touch_toggle_opacity = 60;
+    int keyboard_button_opacity = 60;
+    std::string touch_layout;
 
     bool operator==(const StreamSettings&) const = default;
 };

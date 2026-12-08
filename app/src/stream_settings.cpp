@@ -13,6 +13,7 @@
 
 #include <cstdio>
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -136,6 +137,16 @@ StreamSettings Sanitize(StreamSettings settings)
         settings.game_language = "Auto";
 
     settings.mouse_speed_percent = std::clamp(settings.mouse_speed_percent, 25, 300);
+    settings.touch_size = std::clamp(settings.touch_size, 20, 140);
+    settings.touch_opacity = std::clamp(settings.touch_opacity, 5, 100);
+    settings.touch_toggle_opacity = std::clamp(settings.touch_toggle_opacity, 0, 100);
+    settings.keyboard_button_opacity = std::clamp(settings.keyboard_button_opacity, 0, 100);
+    // The editor writes letters, digits and = , ; - only.
+    if (settings.touch_layout.size() > 4096 ||
+        !std::all_of(settings.touch_layout.begin(), settings.touch_layout.end(), [](char c) {
+            return std::isalnum(static_cast<unsigned char>(c)) || c == '=' || c == ',' || c == ';' || c == '-';
+        }))
+        settings.touch_layout.clear();
     if (settings.controller_layout != "Xbox" && settings.controller_layout != "Switch")
         settings.controller_layout = "Switch";
 
@@ -249,8 +260,14 @@ StreamSettings LoadStreamSettings()
         if (root && json_is_object(root.get()))
             break;
     }
+#if defined(NXNOW_MOBILE)
+    // Phones and tablets have sharp, high-resolution screens: 1080p at 60 FPS.
+    constexpr std::size_t kDefaultPreset = 2;
+#else
+    constexpr std::size_t kDefaultPreset = 1;
+#endif
     if (!root || !json_is_object(root.get()))
-        return StreamPresets()[1];
+        return StreamPresets()[kDefaultPreset];
 
     StreamSettings settings;
     settings.preset_id    = JsonField(root.get(), "preset_id", settings.preset_id);
@@ -314,6 +331,29 @@ StreamSettings LoadStreamSettings()
     settings.mouse_speed_percent = JsonInt(root.get(), "mouse_speed_percent", settings.mouse_speed_percent);
     settings.queue_notify_threshold = JsonInt(
         root.get(), "queue_notify_threshold", settings.queue_notify_threshold);
+#if defined(NXNOW_MOBILE)
+    // Settings saved by the first test builds kept the Switch's 720p profile.
+    if (JsonInt(root.get(), "mobile_profile_version", 0) < 1)
+    {
+        const auto& quality = StreamPresets()[kDefaultPreset];
+        settings.preset_id = quality.preset_id;
+        settings.label = quality.label;
+        settings.width = quality.width;
+        settings.height = quality.height;
+        settings.fps = quality.fps;
+        settings.bitrate_kbps = quality.bitrate_kbps;
+    }
+#endif
+    settings.touch_controls = JsonBool(root.get(), "touch_controls", settings.touch_controls);
+    settings.virtual_keyboard = JsonBool(root.get(), "virtual_keyboard", settings.virtual_keyboard);
+    settings.keyboard_button = JsonBool(root.get(), "keyboard_button", settings.keyboard_button);
+    settings.avoid_notch = JsonBool(root.get(), "avoid_notch", settings.avoid_notch);
+    settings.touch_size = JsonInt(root.get(), "touch_size", settings.touch_size);
+    settings.touch_opacity = JsonInt(root.get(), "touch_opacity", settings.touch_opacity);
+    settings.touch_toggle_opacity = JsonInt(root.get(), "touch_toggle_opacity", settings.touch_toggle_opacity);
+    settings.keyboard_button_opacity = JsonInt(
+        root.get(), "keyboard_button_opacity", settings.keyboard_button_opacity);
+    settings.touch_layout = JsonField(root.get(), "touch_layout", settings.touch_layout);
     return Sanitize(settings);
 }
 
@@ -362,6 +402,18 @@ bool SaveStreamSettings(const StreamSettings& settings)
         root.get(), "community_proxy_url", json_string(clean.community_proxy_url.c_str()));
     json_object_set_new(
         root.get(), "queue_notify_threshold", json_integer(clean.queue_notify_threshold));
+#if defined(NXNOW_MOBILE)
+    json_object_set_new(root.get(), "mobile_profile_version", json_integer(1));
+#endif
+    json_object_set_new(root.get(), "touch_controls", json_boolean(clean.touch_controls));
+    json_object_set_new(root.get(), "virtual_keyboard", json_boolean(clean.virtual_keyboard));
+    json_object_set_new(root.get(), "keyboard_button", json_boolean(clean.keyboard_button));
+    json_object_set_new(root.get(), "avoid_notch", json_boolean(clean.avoid_notch));
+    json_object_set_new(root.get(), "touch_size", json_integer(clean.touch_size));
+    json_object_set_new(root.get(), "touch_opacity", json_integer(clean.touch_opacity));
+    json_object_set_new(root.get(), "touch_toggle_opacity", json_integer(clean.touch_toggle_opacity));
+    json_object_set_new(root.get(), "keyboard_button_opacity", json_integer(clean.keyboard_button_opacity));
+    json_object_set_new(root.get(), "touch_layout", json_string(clean.touch_layout.c_str()));
 
     char* dump = json_dumps(root.get(), JSON_INDENT(2));
     if (!dump)

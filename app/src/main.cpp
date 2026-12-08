@@ -9,6 +9,12 @@
 #include <curl/curl.h>
 
 #include <borealis.hpp>
+#if defined(NXNOW_MOBILE)
+// iOS and Android start the app through SDL: main() becomes SDL_main.
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include "platform/mobile_platform.hpp"
+#endif
 #include <cstdlib>
 #include <exception>
 #include <fstream>
@@ -25,7 +31,6 @@
 #include "stream_settings.hpp"
 #include "ui_theme.hpp"
 
-#ifdef __SWITCH__
 namespace
 {
 
@@ -47,6 +52,12 @@ void AppendBootLog(const std::string& line)
 
     stream << line << '\n';
 }
+
+} // namespace
+
+#ifdef __SWITCH__
+namespace
+{
 
 #ifdef __SWITCH2__
 } // namespace
@@ -110,6 +121,20 @@ void ShowStartupFailure(const std::string& message)
 }
 
 } // namespace
+#else
+namespace
+{
+
+void ShowStartupFailure(const std::string& message)
+{
+    AppendBootLog("startup failure: " + message);
+#if defined(NXNOW_MOBILE)
+    const std::string text = "NxNow failed to start.\n\n" + message;
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "NxNow", text.c_str(), nullptr);
+#endif
+}
+
+} // namespace
 #endif
 
 int main(int argc, char* argv[])
@@ -118,6 +143,14 @@ int main(int argc, char* argv[])
         nxnow::shortcut::SetExecutablePath(argv[0]);
     auto launch_request = nxnow::shortcut::ReadLaunchRequest(argc, argv);
 
+#if defined(NXNOW_MOBILE)
+    std::string data_error;
+    if (!nxnow::mobile::EnterDataDirectory(data_error))
+    {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "NxNow", data_error.c_str(), nullptr);
+        return EXIT_FAILURE;
+    }
+#endif
     nxnow::PrepareAppStorage();
     AppendBootLog("boot: entered main()");
 
@@ -148,6 +181,11 @@ int main(int argc, char* argv[])
         }
 
         AppendBootLog("boot: brls::Application::init ok");
+#if defined(NXNOW_MOBILE)
+        // Game sound and microphone (Borealis only starts video, events and controllers).
+        if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+            AppendBootLog(std::string("boot: SDL audio unavailable: ") + SDL_GetError());
+#endif
         brls::Application::getExitEvent()->subscribe([] {
             nxnow::ShutdownCoverImageWorker();
         });
@@ -156,6 +194,9 @@ int main(int argc, char* argv[])
         const nxnow::StreamSettings startup_settings = nxnow::LoadStreamSettings();
         nxnow::SetInterfaceLanguage(startup_settings.interface_language);
         brls::Application::createWindow("NxNow");
+#if defined(NXNOW_MOBILE)
+        nxnow::mobile::SetAvoidNotch(startup_settings.avoid_notch);
+#endif
         nxnow::ui::InitializeThemeAndFonts();
         AppendBootLog("boot: window created");
 #ifdef __SWITCH2__

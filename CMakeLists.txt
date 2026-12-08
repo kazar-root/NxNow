@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.18)
 
+# -DPLATFORM_IOS=ON or -DPLATFORM_ANDROID=ON builds the phone and tablet
+# versions (cmake/mobile.cmake): Borealis on SDL3 and OpenGL ES.
+option(PLATFORM_IOS "Build for iPhone and iPad" OFF)
+option(PLATFORM_ANDROID "Build for Android" OFF)
+if (PLATFORM_IOS OR PLATFORM_ANDROID)
+    set(NXNOW_MOBILE ON)
+    include("${CMAKE_CURRENT_LIST_DIR}/cmake/mobile-toolchain.cmake")
+else ()
 if (NOT DEFINED ENV{DEVKITPRO})
     message(FATAL_ERROR "DEVKITPRO is not set. Install devkitPro and export DEVKITPRO before building.")
 endif ()
@@ -13,6 +21,7 @@ if (PLATFORM_SWITCH2)
 else ()
     set(CMAKE_TOOLCHAIN_FILE ${DEVKITPRO}/cmake/Switch.cmake CACHE FILEPATH "devkitPro Switch toolchain")
 endif ()
+endif ()
 
 project(NxNow LANGUAGES C CXX)
 
@@ -23,6 +32,11 @@ include("${CMAKE_SOURCE_DIR}/cmake/nxnow-path-map.cmake")
 set(NXNOW_VERSION "0.2.5" CACHE STRING "NxNow application version")
 if (NOT NXNOW_VERSION MATCHES "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$")
     message(FATAL_ERROR "NXNOW_VERSION must use major.minor or major.minor.patch format")
+endif ()
+
+if (NXNOW_MOBILE)
+    include("${CMAKE_SOURCE_DIR}/cmake/mobile.cmake")
+    return()
 endif ()
 
 set(PLATFORM_SWITCH ON)

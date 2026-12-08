@@ -1030,7 +1030,8 @@ int sctp_create_association(Sctp* sctp, DtlsSrtp* dtls_srtp) {
 
     struct sockaddr_conn sconn;
     memset(&sconn, 0, sizeof(sconn));
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__APPLE__)
+    // usrsctp's sockaddr_conn carries a length on these systems (usrsctp.h).
     sconn.sconn_len = sizeof(sconn);
 #endif
     sconn.sconn_family = AF_CONN;
@@ -1045,7 +1046,8 @@ int sctp_create_association(Sctp* sctp, DtlsSrtp* dtls_srtp) {
     struct sockaddr_conn rconn;
 
     memset(&rconn, 0, sizeof(struct sockaddr_conn));
-#if defined(__SWITCH__)
+#if defined(__SWITCH__) || defined(__APPLE__)
+    // usrsctp's sockaddr_conn carries a length on these systems (usrsctp.h).
     rconn.sconn_len = sizeof(rconn);
 #endif
     rconn.sconn_family = AF_CONN;

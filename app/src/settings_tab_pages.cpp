@@ -66,7 +66,11 @@ void SettingsTab::BuildPreferencesPage()
         [this] { return std::to_string(draft_settings_.audio_volume / 100) + "x"; },
         [this](brls::View* view) { return CycleAudioVolume(view); }));
     controls->addView(MakeOptionRow("Microphone",
+#if defined(NXNOW_MOBILE)
+        "Send your voice to the game with the microphone of your phone or tablet, or a headset. Applied to the next game launch.",
+#else
         "Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+#endif
         [this] { return draft_settings_.microphone_enabled ? "Enabled" : "Disabled"; },
         [this](brls::View* view) { return ToggleMicrophone(view); }));
     controls->addView(MakeOptionRow("Stream stats overlay",
@@ -78,7 +82,71 @@ void SettingsTab::BuildPreferencesPage()
         [this] { return draft_settings_.debug_diagnostics ? "Enabled" : "Disabled"; },
         [this](brls::View* view) { return ToggleDiagnostics(view); }));
     content_container_->addView(controls);
+#if defined(NXNOW_MOBILE)
+    BuildTouchSections();
+#endif
 }
+
+#if defined(NXNOW_MOBILE)
+void SettingsTab::BuildTouchSections()
+{
+    auto* screen = MakeSection("Screen");
+    screen->addView(MakeOptionRow("Screen notch",
+        "Avoid it: the interface and the game stay clear of the notch and the rounded corners, in a slightly smaller picture. Full screen: the whole screen, the notch may hide the sides.",
+        [this] { return draft_settings_.avoid_notch ? "Avoid it" : "Full screen"; },
+        [this](brls::View*) { return ToggleOption(&StreamSettings::avoid_notch); }));
+    content_container_->addView(screen);
+
+    // The same choices as LunaONE's touch controller and virtual keyboard.
+    auto* touch = MakeSection("Touch controller");
+    touch->addView(MakeOptionRow("Touch controller",
+        "Shows a controller on screen during a game, to play with the touchscreen alone. It hides while a controller is connected. In a game, hold its button at the top of the screen to move, resize or hide the controls.",
+        [this] { return draft_settings_.touch_controls ? "Enabled" : "Disabled"; },
+        [this](brls::View*) { return ToggleOption(&StreamSettings::touch_controls); }));
+    touch->addView(MakeOptionRow("Touch controller opacity", "How visible the controls are over the game.",
+        [this] { return std::to_string(draft_settings_.touch_opacity) + " %"; },
+        [this](brls::View*) {
+            return ChoosePercent("Touch controller opacity", {5, 10, 20, 40, 60, 80, 100}, &StreamSettings::touch_opacity);
+        }));
+    touch->addView(MakeOptionRow("Touch controller size",
+        "The size of the whole controller. Each control can also be resized in the game.",
+        [this] { return std::to_string(draft_settings_.touch_size) + " %"; },
+        [this](brls::View*) {
+            return ChoosePercent("Touch controller size", {20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140},
+                                 &StreamSettings::touch_size);
+        }));
+    touch->addView(MakeOptionRow("Touch controller layout",
+        "Custom: the places, sizes and hidden controls chosen in a game. Default brings back the usual layout.",
+        [this] { return draft_settings_.touch_layout.empty() ? "Default" : "Customized"; },
+        [this](brls::View* view) { return ChooseTouchLayout(view); }));
+    touch->addView(MakeOptionRow("Controller button opacity",
+        "The button at the top of the screen that shows or hides the touch controller. At 0 % it is out of sight but still answers a finger.",
+        [this] { return std::to_string(draft_settings_.touch_toggle_opacity) + " %"; },
+        [this](brls::View*) {
+            return ChoosePercent("Controller button opacity", {0, 5, 10, 20, 40, 60, 80, 100},
+                                 &StreamSettings::touch_toggle_opacity);
+        }));
+    content_container_->addView(touch);
+
+    auto* keyboard = MakeSection("Virtual keyboard");
+    keyboard->addView(MakeOptionRow("Virtual keyboard",
+        "The keyboard of your phone or tablet, to type in games. The ABC button of the touch controller opens it, and so does ZR + R3.",
+        [this] { return draft_settings_.virtual_keyboard ? "Enabled" : "Disabled"; },
+        [this](brls::View*) { return ToggleOption(&StreamSettings::virtual_keyboard); }));
+    keyboard->addView(MakeOptionRow("Keyboard button",
+        "The ABC button beside the controller button. Hidden, ZR + R3 still opens the keyboard.",
+        [this] { return draft_settings_.keyboard_button ? "Shown" : "Hidden"; },
+        [this](brls::View*) { return ToggleOption(&StreamSettings::keyboard_button); }));
+    keyboard->addView(MakeOptionRow("Keyboard button opacity",
+        "At 0 % the ABC button is out of sight but still answers a finger.",
+        [this] { return std::to_string(draft_settings_.keyboard_button_opacity) + " %"; },
+        [this](brls::View*) {
+            return ChoosePercent("Keyboard button opacity", {0, 5, 10, 20, 40, 60, 80, 100},
+                                 &StreamSettings::keyboard_button_opacity);
+        }));
+    content_container_->addView(keyboard);
+}
+#endif
 
 void SettingsTab::BuildAppPage()
 {

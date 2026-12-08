@@ -3,6 +3,9 @@
 #include "nte_autologin_log.hpp"
 #include "stream_diagnostics.hpp"
 #include "localization.hpp"
+#ifdef NXNOW_MOBILE
+#include "platform/mobile_platform.hpp"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -360,13 +363,35 @@ void StreamView::OpenInlineKeyboard(const brls::ControllerState& state) {
     nxnow::SetSensitiveInputLoggingSuppressed(true);
     UpdateGameplayInputCapture(true, std::chrono::steady_clock::now());
     session_->record_ui_event("keyboard opened");
+#elif defined(NXNOW_MOBILE)
+    // Turned off in Settings › Advanced options › Virtual keyboard.
+    if (keyboard_visible_ || !session_ || !virtual_keyboard_enabled_)
+        return;
+    if (!nxnow::mobile::StartTextInput()) {
+        session_->record_ui_event("keyboard launch failed");
+        brls::Application::notify(nxnow::Tr("Unable to launch the on-screen keyboard"));
+        return;
+    }
+    keyboard_text_.clear();
+    keyboard_visible_ = true;
+    mobile_keyboard_shown_ = false;
+    keyboard_chat_mode_ = false;
+    ReleaseRemoteMouseButton();
+    ReleasePhysicalInputs();
+    (void)state;
+    virtual_keyboard_capture_.Begin(std::chrono::steady_clock::now());
+    keyboard_neutralization_.Reset();
+    SetKeyboardUiBlocked(true);
+    nxnow::SetSensitiveInputLoggingSuppressed(true);
+    UpdateGameplayInputCapture(true, std::chrono::steady_clock::now());
+    session_->record_ui_event("keyboard opened");
 #else
     (void)state;
 #endif
 }
 
 void StreamView::HideInlineKeyboard(bool send_enter) {
-#ifdef __SWITCH__
+#if defined(__SWITCH__) || defined(NXNOW_MOBILE)
     if (!keyboard_visible_)
         return;
     if (send_enter)
@@ -374,13 +399,19 @@ void StreamView::HideInlineKeyboard(bool send_enter) {
     else if (keyboard_chat_mode_)
         SendKeyboardStroke(nxnow::input::MapKeyboardShortcut(nxnow::input::KeyboardShortcut::Escape));
     keyboard_chat_mode_ = false;
+#ifdef __SWITCH__
     swkbdInlineDisappear(&inline_keyboard_);
+#else
+    nxnow::mobile::StopTextInput();
+#endif
     keyboard_visible_ = false;
     virtual_keyboard_capture_.Quiet(std::chrono::steady_clock::now());
     std::fill(keyboard_text_.begin(), keyboard_text_.end(), '\0');
     keyboard_text_.clear();
+#ifdef __SWITCH__
     swkbdInlineSetInputText(&inline_keyboard_, "");
     swkbdInlineSetCursorPos(&inline_keyboard_, 0);
+#endif
     nxnow::SetSensitiveInputLoggingSuppressed(nte_stage_ != NteAutoLoginStage::Idle);
     suppress_b_until_release_ = true;
     keyboard_release_guard_ = true;
@@ -403,6 +434,19 @@ void StreamView::UpdateInlineKeyboard() {
     const Result rc = swkbdInlineUpdate(&inline_keyboard_, &state);
     if (R_FAILED(rc) && session_)
         session_->record_ui_event("keyboard update failed rc=" + std::to_string(rc));
+#elif defined(NXNOW_MOBILE)
+    if (!keyboard_visible_)
+        return;
+    if (!session_ || stream_end_reason_ != nxnow::StreamEndReason::None) {
+        HideInlineKeyboard(false);
+        return;
+    }
+    // Closed from the system: Android's Back, the iPad's hide-keyboard key.
+    const bool shown = nxnow::mobile::ScreenKeyboardShown();
+    if (shown)
+        mobile_keyboard_shown_ = true;
+    if (!nxnow::mobile::TextInputActive() || (mobile_keyboard_shown_ && !shown))
+        HideInlineKeyboard(false);
 #endif
 }
 

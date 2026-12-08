@@ -143,6 +143,10 @@ void StreamView::UpdatePhysicalInputs(bool enabled, bool escape_pulse,
         physical_wheel_pending_ = 0;
 #else
     (void)now;
+#ifdef NXNOW_MOBILE
+    // A Bluetooth or USB keyboard on the phone or tablet.
+    ReadMobileKeyboard();
+#endif
     DeliverPhysicalKeyboard(enabled, escape_pulse);
 #endif
     SyncPhysicalMouseButtons();

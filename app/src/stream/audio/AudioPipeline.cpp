@@ -5,7 +5,14 @@
 #include "../../stream_diagnostics.hpp"
 
 #include "peer_connection.h"
+#if defined(__SWITCH__)
 #include <switch.h>
+#include <malloc.h>
+#else
+// Phones: libopus decodes and an SDL3 audio stream plays (see initialize_audio).
+#include <SDL3/SDL.h>
+#include <opus.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -15,7 +22,6 @@
 #include <cstring>
 #include <cmath>
 #include <deque>
-#include <malloc.h>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -38,7 +44,7 @@ uint64_t monotonic_us() {
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-void write_be32(uint8_t* p, uint32_t value) {
+[[maybe_unused]] void write_be32(uint8_t* p, uint32_t value) {
     p[0] = uint8_t(value >> 24);
     p[1] = uint8_t(value >> 16);
     p[2] = uint8_t(value >> 8);
@@ -84,14 +90,19 @@ struct AudioPipeline::Impl {
     uint64_t missing_packet_since_us = 0;
     int fade_frames_processed = 0;
 
+#if defined(__SWITCH__)
     HwopusDecoder decoder {};
-    bool decoder_ready = false;
     struct OutputSlot {
         AudioOutBuffer buffer {};
         uint8_t* storage = nullptr;
         bool free = true;
     };
     std::array<OutputSlot, kOutputBufferCount> output_slots {};
+#else
+    OpusDecoder* decoder = nullptr;
+    SDL_AudioStream* output = nullptr;
+#endif
+    bool decoder_ready = false;
     std::atomic<bool> output_ready {false};
     std::atomic<bool> output_started {false};
     size_t queued_output_buffers = 0;
@@ -135,6 +146,7 @@ struct AudioPipeline::Impl {
         std::fclose(file);
     }
 
+#if defined(__SWITCH__)
     bool initialize_audio() {
         Result rc = hwopusDecoderInitialize(&decoder, kSampleRate, kChannels);
         if (R_FAILED(rc)) {
@@ -341,6 +353,129 @@ struct AudioPipeline::Impl {
         refresh_played_samples();
     }
 
+#else
+    bool initialize_audio() {
+        int error = OPUS_OK;
+        decoder = opus_decoder_create(kSampleRate, kChannels, &error);
+        if (!decoder || error != OPUS_OK) {
+            log("INIT opus_failed error=" + std::to_string(error));
+            decoder = nullptr;
+            return false;
+        }
+        decoder_ready = true;
+
+        // The device opens paused; it starts once the first packets are queued.
+        const SDL_AudioSpec spec {SDL_AUDIO_S16, kChannels, kSampleRate};
+        output = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        if (!output) {
+            log(std::string("INIT sdl_audio_failed error=") + SDL_GetError());
+            return false;
+        }
+        released_samples = 0;
+        queued_output_buffers = 0;
+        output_ready.store(true);
+        log("INIT ok backend=sdl3 rate=48000 channels=2 frameSamples=480 prebuffer=" +
+            std::to_string(prime_packets) + " outputLimit=" +
+            std::to_string(output_queue_limit) + " startupHoldMs=" +
+            std::to_string(initial_jitter_hold_us / 1000) + " gain=" +
+            std::to_string(volume_percent));
+        return true;
+    }
+
+    void shutdown_audio() {
+        output_ready.store(false);
+        if (output) {
+            // Also closes the device the stream was opened with.
+            SDL_DestroyAudioStream(output);
+            output = nullptr;
+        }
+        output_started = false;
+        queued_output_buffers = 0;
+        if (decoder) {
+            opus_decoder_destroy(decoder);
+            decoder = nullptr;
+        }
+        decoder_ready = false;
+    }
+
+    void refresh_played_samples() {
+        std::lock_guard<std::mutex> lock(sender_report_mutex);
+        played_samples.store(std::min(released_samples, submitted_samples.load()),
+                             std::memory_order_relaxed);
+        played_samples_observed_at_us.store(monotonic_us(), std::memory_order_release);
+        playback_timeline.discardBefore(played_samples.load(std::memory_order_relaxed));
+    }
+
+    // The SDL stream keeps the samples the device has not read yet; they are
+    // counted in 10 ms packets like the Switch's audout buffers.
+    void reclaim_output_buffers() {
+        const int queued_bytes = SDL_GetAudioStreamQueued(output);
+        const uint64_t queued_frames = queued_bytes > 0
+            ? static_cast<uint64_t>(queued_bytes) / (kChannels * sizeof(int16_t)) : 0;
+        const uint64_t submitted = submitted_samples.load();
+        released_samples = submitted > queued_frames ? submitted - queued_frames : 0;
+        queued_output_buffers = static_cast<size_t>((queued_frames + kFrameSamples - 1) / kFrameSamples);
+        refresh_played_samples();
+        if (output_started && queued_output_buffers == 0) {
+            (void)SDL_PauseAudioStreamDevice(output);
+            output_started = false;
+            underruns++;
+            log("AUDOUT underrun; re-priming output");
+        }
+    }
+
+    bool ensure_output_started() {
+        if (output_started || queued_output_buffers < static_cast<size_t>(output_start_buffers))
+            return true;
+        if (!SDL_ResumeAudioStreamDevice(output)) {
+            log(std::string("AUDOUT start_failed error=") + SDL_GetError());
+            return false;
+        }
+        output_started = true;
+        log("AUDOUT started queued=" + std::to_string(queued_output_buffers));
+        return true;
+    }
+
+    void submit_pcm(const int16_t* pcm, int samples, uint32_t timestamp, uint32_t ssrc) {
+        if (!output_ready.load() || !pcm || samples <= 0)
+            return;
+        reclaim_output_buffers();
+        if (queued_output_buffers >= static_cast<size_t>(output_queue_limit)) {
+            const uint64_t drops = output_throttle_drops.fetch_add(1) + 1;
+            queue_drops++;
+            if (drops == 1 || drops % 50 == 0)
+                log("AUDOUT live_edge_drop queued=" + std::to_string(queued_output_buffers) +
+                    " limit=" + std::to_string(output_queue_limit) +
+                    " count=" + std::to_string(drops));
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lock(sender_report_mutex);
+            if (playback_timeline.full()) {
+                queue_drops++;
+                return;
+            }
+        }
+        const int bytes = samples * kChannels * static_cast<int>(sizeof(int16_t));
+        if (!SDL_PutAudioStreamData(output, pcm, bytes)) {
+            queue_drops++;
+            log(std::string("AUDOUT enqueue_failed error=") + SDL_GetError());
+            return;
+        }
+        {
+            std::lock_guard<std::mutex> lock(sender_report_mutex);
+            playback_timeline.append(submitted_samples.load(), timestamp, ssrc);
+            submitted_samples.fetch_add(static_cast<uint64_t>(samples));
+        }
+        reclaim_output_buffers();
+        if (decode_attempts.load() <= 12)
+            log("AUDOUT enqueue_ok frames=" + std::to_string(samples) +
+                " queued=" + std::to_string(queued_output_buffers));
+        (void)ensure_output_started();
+    }
+
+#endif
+
     void submit_plc(const Packet& packet) {
         std::array<int16_t, kFrameSamples * kChannels> silence {};
         submit_pcm(silence.data(), kFrameSamples, packet.timestamp, packet.ssrc);
@@ -423,10 +558,15 @@ struct AudioPipeline::Impl {
             // normally, keeping the restart click-free and avoiding 0x1099.
             reclaim_output_buffers();
         }
+#if defined(__SWITCH__)
         if (decoder_ready) {
             hwopusDecoderExit(&decoder);
             decoder_ready = R_SUCCEEDED(hwopusDecoderInitialize(&decoder, kSampleRate, kChannels));
         }
+#else
+        if (decoder_ready)
+            decoder_ready = opus_decoder_ctl(decoder, OPUS_RESET_STATE) == OPUS_OK;
+#endif
         applied_gain = 0.0f;
         fade_frames_processed = 0;
         epoch_resets++;
@@ -459,11 +599,12 @@ struct AudioPipeline::Impl {
         if (payload.red)
             red_packets++;
 
+        std::array<int16_t, 5760 * kChannels> pcm {};
+#if defined(__SWITCH__)
         std::vector<uint8_t> input(sizeof(HwopusHeader) + payload.size);
         write_be32(input.data(), static_cast<uint32_t>(payload.size));
         write_be32(input.data() + 4, 0);
         std::memcpy(input.data() + sizeof(HwopusHeader), payload.data, payload.size);
-        std::array<int16_t, 5760 * kChannels> pcm {};
         int32_t decoded_bytes = 0;
         int32_t decoded_samples = 0;
         const Result rc = hwopusDecodeInterleaved(&decoder, &decoded_bytes, &decoded_samples,
@@ -482,6 +623,22 @@ struct AudioPipeline::Impl {
             submit_plc(packet);
             return;
         }
+#else
+        const int decoded_samples = opus_decode(decoder, payload.data,
+                                                static_cast<opus_int32>(payload.size), pcm.data(),
+                                                static_cast<int>(pcm.size() / kChannels), 0);
+        if (attempt <= 12)
+            log("DECODE opus_return attempt=" + std::to_string(attempt) +
+                " samples=" + std::to_string(decoded_samples));
+        if (decoded_samples <= 0) {
+            decode_errors++;
+            log("DECODE failed seq=" + std::to_string(packet.sequence) +
+                " pt=" + std::to_string(packet.payload_type) +
+                " bytes=" + std::to_string(payload.size) + " error=" + std::to_string(decoded_samples));
+            submit_plc(packet);
+            return;
+        }
+#endif
         apply_volume_boost(pcm.data(), decoded_samples * kChannels, attempt);
         submit_pcm(pcm.data(), decoded_samples, packet.timestamp, packet.ssrc);
         if (attempt <= 12)

@@ -51,6 +51,14 @@ class LauncherMouseController
         click_guard_ = true;
         remainder_x_ = remainder_y_ = 0;
     }
+    // The on-screen « Mouse » button of the phone and tablet versions.
+    void UseMouse()
+    {
+        mouse_mode_ = available_;
+        toggle_pending_ = false;
+        click_guard_ = true;
+        remainder_x_ = remainder_y_ = 0;
+    }
 
     LauncherMouseDecision Update(const LauncherMouseSample& sample)
     {

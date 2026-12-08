@@ -97,6 +97,15 @@ class Application
     inline static int windowXPos, windowYPos;
 
     /**
+     * NxNow: margins, in the units of windowWidth, that the interface keeps
+     * clear of (a phone's notch). The content is laid out and drawn in the
+     * rest of the window; touches and the mouse are mapped back to it.
+     * All zero (the default) leaves the whole window to the interface.
+     */
+    inline static float contentInsetLeft = 0, contentInsetTop = 0, contentInsetRight = 0, contentInsetBottom = 0;
+    static void setContentInsets(float left, float top, float right, float bottom);
+
+    /**
      * Called by the video context when the content window is resized
      */
     static void onWindowResized(int width, int height);

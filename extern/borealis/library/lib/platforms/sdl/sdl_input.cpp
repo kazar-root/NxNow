@@ -685,8 +685,18 @@ void SDLInputManager::updateTouchStates(std::vector<RawTouchState>* states)
             RawTouchState state;
             state.pressed    = true;
             state.fingerId   = (int)finger->id;
-            state.position.x = Application::contentWidth * finger->x;
-            state.position.y = Application::contentHeight * finger->y;
+            if (Application::contentInsetLeft || Application::contentInsetTop || Application::contentInsetRight ||
+                Application::contentInsetBottom)
+            {
+                // NxNow: the interface sits inside the window's margins.
+                state.position.x = (finger->x * Application::windowWidth - Application::contentInsetLeft) / Application::windowScale;
+                state.position.y = (finger->y * Application::windowHeight - Application::contentInsetTop) / Application::windowScale;
+            }
+            else
+            {
+                state.position.x = Application::contentWidth * finger->x;
+                state.position.y = Application::contentHeight * finger->y;
+            }
             states->push_back(state);
         }
 #if defined(__SDL3__)
@@ -722,8 +732,8 @@ void SDLInputManager::updateMouseStates(RawMouseState* state)
     state->position.y = y / Application::windowScale;
 #else
     double scaleFactor = brls::Application::getPlatform()->getVideoContext()->getScaleFactor();
-    state->position.x  = x * scaleFactor / Application::windowScale;
-    state->position.y  = y * scaleFactor / Application::windowScale;
+    state->position.x  = (x * scaleFactor - Application::contentInsetLeft) / Application::windowScale;
+    state->position.y  = (y * scaleFactor - Application::contentInsetTop) / Application::windowScale;
 #endif
 
     state->offset = pointerOffset;

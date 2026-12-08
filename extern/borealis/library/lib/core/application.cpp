@@ -795,6 +795,7 @@ void Application::frame()
     float scaleFactor = videoContext->getScaleFactor();
 
     nvgBeginFrame(frameContext.vg, Application::windowWidth, Application::windowHeight, scaleFactor);
+    nvgTranslate(frameContext.vg, Application::contentInsetLeft, Application::contentInsetTop);
     nvgScale(frameContext.vg, Application::windowScale, Application::windowScale);
 
     std::vector<View*> viewsToDraw;
@@ -1232,19 +1233,48 @@ void Application::setWindowSize(int width, int height)
     Application::windowWidth  = width;
     Application::windowHeight = height;
 
+    // NxNow: the part of the window left to the interface.
+    const float usableWidth  = std::max(1.0f, (float)width - contentInsetLeft - contentInsetRight);
+    const float usableHeight = std::max(1.0f, (float)height - contentInsetTop - contentInsetBottom);
+
     // Rescale UI
-    float uncappedWindowScale = (float)width / (float)ORIGINAL_WINDOW_WIDTH;
+    float uncappedWindowScale = usableWidth / (float)ORIGINAL_WINDOW_WIDTH;
+#if defined(IOS) || defined(ANDROID)
+    // NxNow: phones are wider than 16:9. Keep the full height the interface
+    // is designed for and give them the extra width, instead of a shorter
+    // screen that cuts off the bottom of the views.
+    uncappedWindowScale = std::min(uncappedWindowScale, usableHeight / (float)ORIGINAL_WINDOW_HEIGHT);
+#endif
     bool uiScaleIsCapped = Application::maximumUIScale > 0.0f
         && uncappedWindowScale > Application::maximumUIScale;
 
     Application::windowScale  = uiScaleIsCapped ? Application::maximumUIScale : uncappedWindowScale;
-    Application::contentWidth  = std::ceil((float)width / Application::windowScale);
-    Application::contentHeight = std::ceil((float)height / Application::windowScale);
+    Application::contentWidth  = std::ceil(usableWidth / Application::windowScale);
+    Application::contentHeight = std::ceil(usableHeight / Application::windowScale);
 
     for (Activity* activity : Application::activitiesStack)
         activity->onWindowSizeChanged();
 
     brls::Application::setActiveEvent(true);
+}
+
+void Application::setContentInsets(float left, float top, float right, float bottom)
+{
+    left   = std::max(0.0f, left);
+    top    = std::max(0.0f, top);
+    right  = std::max(0.0f, right);
+    bottom = std::max(0.0f, bottom);
+    if (left == contentInsetLeft && top == contentInsetTop && right == contentInsetRight && bottom == contentInsetBottom)
+        return;
+    contentInsetLeft   = left;
+    contentInsetTop    = top;
+    contentInsetRight  = right;
+    contentInsetBottom = bottom;
+    if (windowWidth > 0 && windowHeight > 0)
+    {
+        setWindowSize((int)windowWidth, (int)windowHeight);
+        getWindowSizeChangedEvent()->fire();
+    }
 }
 
 void Application::onWindowResized(int width, int height)

@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// From LunaONE (app/src/input/touch_gamepad.*), by KazaR-RooT, under its
+// GPL-3.0-only licence. Only the iPhone, iPad and Android versions of NxNow
+// include it, and they are distributed under GPL-3.0 (see NOTICE.md).
+// The on-screen controller of the iPhone, iPad and Android versions
+// of NxNow, laid out as an Xbox controller: two sticks, a D-pad, A B X Y, the
+// shoulders and triggers, the stick buttons, View and Menu, plus a small
+// button that shows or hides it. Held down, that button opens the editor,
+// where each control can be moved and resized.
+// The layout, the fingers and the editor are handled here once; each player
+// draws the shapes it returns and forwards its touches.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace nxnow::touch
+{
+// The XInput button bits GeForce NOW's gamepad reports use, as
+// SendControllerInputs builds them.
+enum XInputButton : std::uint16_t
+{
+    kDpadUp = 0x0001,
+    kDpadDown = 0x0002,
+    kDpadLeft = 0x0004,
+    kDpadRight = 0x0008,
+    kStart = 0x0010,
+    kBack = 0x0020,
+    kLeftThumb = 0x0040,
+    kRightThumb = 0x0080,
+    kLeftShoulder = 0x0100,
+    kRightShoulder = 0x0200,
+    kGuide = 0x0400,
+    kA = 0x1000,
+    kB = 0x2000,
+    kX = 0x4000,
+    kY = 0x8000,
+};
+
+struct GamepadState
+{
+    std::uint16_t buttons = 0;
+    std::uint8_t left_trigger = 0;
+    std::uint8_t right_trigger = 0;
+    std::int16_t left_x = 0;
+    std::int16_t left_y = 0; // positive = up (XInput)
+    std::int16_t right_x = 0;
+    std::int16_t right_y = 0;
+
+    bool operator==(const GamepadState&) const = default;
+};
+
+// Buttons, triggers and sticks of two sources together: the controller in
+// hand and the on-screen one. Each stick follows the source pushing it further.
+GamepadState MergeGamepads(const GamepadState& a, const GamepadState& b);
+
+// Sizes of the whole controller, in percent, as the settings offer them.
+inline constexpr std::array<int, 11> kTouchSizes {20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140};
+// Its opacities, in percent: from barely visible to solid.
+inline constexpr std::array<int, 7> kTouchOpacities {5, 10, 20, 40, 60, 80, 100};
+// Opacities of the show/hide and « ABC » buttons, in percent. At 0 % they
+// are out of sight but still answer a finger.
+inline constexpr std::array<int, 8> kTouchButtonOpacities {0, 5, 10, 20, 40, 60, 80, 100};
+
+struct TouchShape
+{
+    // Circle: a round button, radius `w`. Pill: a shoulder or trigger, `w` by
+    // `h`. DPad: a cross whose arms reach `w` from the centre and are `h`
+    // wide. Stick: a base of radius `w` and a knob of radius `h` at `knob_x`,
+    // `knob_y`. Toggle: the show/hide button, radius `w`, drawn as a small
+    // controller. Text: the label alone, centred, at most `w` wide, in a font
+    // `h` high.
+    enum class Kind { Circle, Pill, DPad, Stick, Toggle, Text } kind = Kind::Circle;
+    float x = 0, y = 0, w = 0, h = 0;
+    // The text on the button. "<" and ">" are View and Menu, drawn as the
+    // Xbox symbols: two overlapping squares and three lines.
+    std::string label;
+    bool pressed = false;
+    float knob_x = 0, knob_y = 0;
+    // D-pad directions held: kDpadUp, kDpadDown, kDpadLeft, kDpadRight.
+    std::uint16_t dpad = 0;
+    // Editor: the control being moved or resized is outlined.
+    bool selected = false;
+    // Editor: a part hidden in game, drawn faintly so that it can be shown again.
+    bool masked = false;
+    // Editor: its own buttons and text are drawn fully opaque, whatever the
+    // opacity setting; Primary (Done) stands out in colour.
+    enum class Role { Control, Tool, Primary } role = Role::Control;
+    // The show/hide and « ABC » buttons: their own opacity, in percent, which
+    // replaces the controller's (never below 30 % in the editor). -1 for the
+    // other shapes.
+    int opacity = -1;
+};
+
+// What a lifted finger did. Keyboard: « ABC » was tapped, so the player opens
+// or closes the on-screen keyboard. Mouse: « Mouse » was tapped, so the player
+// turns its mouse mode on or off. TouchScreen: « Touch » hid or showed the
+// controller, leaving the screen to the game's pointer.
+enum class TouchEvent { None, Toggled, EditStarted, EditFinished, Keyboard, Mouse, TouchScreen };
+
+class TouchGamepad
+{
+  public:
+    // How long show/hide is held to open the editor.
+    static constexpr double kHoldSeconds = 0.6;
+
+    // The view size and its safe area, in the units of the touches. `max_unit`
+    // caps the size of the controls (a hundredth of their band's height), so
+    // they stay thumb-sized on a tablet: about 4.2 points on an iPhone, 3.3 on
+    // an iPad.
+    void Layout(float width, float height, float safe_left, float safe_top, float safe_right, float safe_bottom,
+                float max_unit);
+    // The size setting, one of kTouchSizes. Above 100 %, the controls grow
+    // only as far as the screen leaves room.
+    void SetSize(int percent);
+    int Size() const { return size_; }
+    // The opacity setting, one of kTouchOpacities, which the players draw
+    // the controls with. The editor changes it too.
+    void SetOpacity(int percent);
+    int Opacity() const { return opacity_; }
+    // The places and sizes chosen in the editor, for the screen held upright
+    // and on its side, as SaveLayout wrote them. Unknown parts are skipped.
+    void LoadLayout(const std::string& text);
+    // Letters, digits and = , ; - only: no spaces. Empty without changes.
+    std::string SaveLayout() const;
+    bool Customized() const;
+
+    // A finger touches the screen at `now` seconds (any clock, the same for
+    // every call). True when it landed on a control, which then follows it
+    // until it lifts: other touches go to the views below. In the editor,
+    // every touch is the editor's.
+    bool Begin(std::uint64_t finger, float x, float y, double now = 0);
+    void Move(std::uint64_t finger, float x, float y);
+    // The finger lifts. A tap on show/hide toggles Visible(), a tap on « ABC »
+    // returns Keyboard; either held for kHoldSeconds opens the editor. Done
+    // closes the editor, after which Size(), Opacity(), ToggleOpacity(),
+    // KeyboardOpacity() and SaveLayout() hold what to keep.
+    TouchEvent End(std::uint64_t finger, double now = 0);
+    // Called a moment after a finger landed, so that the editor opens while
+    // show/hide or « ABC » is still held. True when it opened.
+    bool Hold(double now);
+    // The system took this finger: it lets go without pressing show/hide.
+    void Drop(std::uint64_t finger);
+    // Every finger lifts at once.
+    void Cancel();
+
+    // Whether a point lies on a control, without touching it. Everywhere in
+    // the editor.
+    bool Hits(float x, float y) const;
+
+    bool Visible() const { return visible_; }
+    // The « ABC » button beside show/hide, which opens and closes the
+    // on-screen keyboard during a game (TouchEvent::Keyboard). Shown unless
+    // the keyboard or the button is turned off in the settings.
+    void SetKeyboardButton(bool shown);
+    // « Mouse » lit: the player's mouse mode is on.
+    void SetMouseActive(bool active) { mouse_active_ = active; }
+    // The opacities of show/hide and « ABC », each one of
+    // kTouchButtonOpacities. The editor changes them too.
+    void SetButtonOpacities(int toggle, int keyboard);
+    int ToggleOpacity() const { return toggle_opacity_; }
+    int KeyboardOpacity() const { return keyboard_opacity_; }
+    // Hiding the controller lets go of everything it held.
+    void SetVisible(bool visible);
+
+    bool Editing() const { return editing_; }
+    void StartEditing();
+
+    // Nothing is held while the editor is open.
+    GamepadState State() const;
+    // The shapes to draw, the show/hide button last. Only that button while
+    // the controller is hidden. In the editor: every control, then the
+    // editor's text and buttons.
+    std::vector<TouchShape> Shapes() const;
+    float Unit() const { return unit_; }
+
+  private:
+    enum class Control { None, Button, Trigger, DPad, Face, Stick, Toggle, Tool, Keyboard, Mouse, TouchScreen };
+    enum Tool { kSmaller = 1, kLarger, kFainter, kStronger, kHide, kReset, kDone };
+    struct Item
+    {
+        Control control = Control::None;
+        TouchShape shape;
+        // Button: its bit. Tool: what it does.
+        std::uint16_t button = 0;
+        // Trigger: 1 left, 2 right. Stick: 1 left, 2 right.
+        int side = 0;
+        // The part of the controller it moves with in the editor, or -1.
+        int group = -1;
+    };
+    struct Finger
+    {
+        std::size_t item = 0;
+        // The face button under the finger, which can slide from one to the next.
+        std::size_t face = 0;
+        bool on_face = false;
+        float x = 0, y = 0;
+        // Where the finger landed: the left stick's centre follows it.
+        float origin_x = 0, origin_y = 0;
+        // When it landed, and whether it left show/hide since.
+        double since = 0;
+        bool strayed = false;
+    };
+    // Where a part of the controller sits, as a share of the safe area, and
+    // its size relative to the others.
+    struct Placement
+    {
+        int x = 5000, y = 5000; // ten-thousandths
+        int scale = 100;        // percent
+    };
+
+    // Places every item from the stored size, places and editor state.
+    void Arrange();
+    // The control a touch at (x, y) lands on, or items_.size().
+    std::size_t Find(float x, float y) const;
+    void Track(Finger& finger, float x, float y);
+    // The stick under a finger: how far it is pushed, at most 1 long, with y
+    // growing downwards; then the value sent to the game.
+    void StickVector(const Item& item, const Finger& finger, float& dx, float& dy) const;
+    static void StickOutput(const Item& item, float& dx, float& dy);
+    std::size_t NearestFace(float x, float y, std::size_t fallback) const;
+    // Show/hide, « ABC », « Mouse » or « Touch »: a tap does something, a
+    // long press opens the editor. They stay while the controller is hidden.
+    bool Holdable(const Item& item) const;
+
+    // Editor.
+    bool Wide() const;
+    std::string Key(int group) const;
+    // A part's centre, now.
+    void Anchor(int group, float& x, float& y) const;
+    Placement PlacementOf(int group) const;
+    // A point on screen as a placement: its share of the safe area.
+    Placement PlacementAt(float x, float y, int scale) const;
+    void Place(int group, float x, float y, int scale);
+    void Act(int tool);
+    void EditMove(std::uint64_t finger, float x, float y);
+
+    std::vector<Item> items_;
+    std::map<std::uint64_t, Finger> fingers_;
+    float unit_ = 4;
+    bool visible_ = true;
+    bool keyboard_button_ = true;
+    bool mouse_active_ = false;
+    int toggle_opacity_ = 60;
+    int keyboard_opacity_ = 60;
+
+    // The last Layout call.
+    float width_ = 0, height_ = 0, safe_left_ = 0, safe_top_ = 0, safe_right_ = 0, safe_bottom_ = 0, max_unit_ = 0;
+    bool laid_out_ = false;
+    int size_ = 100;
+    int opacity_ = 60;
+    // "w-dpad" (screen on its side) or "t-dpad" (upright) → placement.
+    std::map<std::string, Placement> custom_;
+    // Parts hidden in game, in both orientations, by their index.
+    std::array<bool, 18> hidden_ {};
+
+    bool editing_ = false;
+    int selected_ = -1;
+    // The finger moving the selected part, and a second one resizing it.
+    struct Drag
+    {
+        std::uint64_t finger = 0;
+        bool active = false;
+        float start_x = 0, start_y = 0, x = 0, y = 0, anchor_x = 0, anchor_y = 0;
+    } drag_;
+    struct Pinch
+    {
+        std::uint64_t finger = 0;
+        bool active = false;
+        float x = 0, y = 0, distance = 0;
+        int scale = 100;
+    } pinch_;
+    // Fingers on the editor's buttons → the button, and where they are.
+    struct ToolFinger
+    {
+        int tool = 0;
+        float x = 0, y = 0;
+    };
+    std::map<std::uint64_t, ToolFinger> tool_fingers_;
+};
+} // namespace nxnow::touch

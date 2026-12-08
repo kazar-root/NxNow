@@ -31,6 +31,12 @@
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
+#ifdef NXNOW_MOBILE
+#include "input/touch_gamepad.hpp"
+#include <map>
+#include <set>
+union SDL_Event;
+#endif
 
 class StreamView : public brls::Box {
 public:
@@ -131,6 +137,24 @@ private:
     void SubmitNteFocusedField(const char* stage);
     void DrawNteAutoLoginStatus(NVGcontext* vg, float x, float y, float width, float height,
                                 std::chrono::steady_clock::time_point now);
+#ifdef NXNOW_MOBILE
+    // iPhone, iPad and Android: the on-screen controller and the system
+    // keyboard (stream_view_touch.cpp).
+    void StartTouchControls(const nxnow::StreamSettings& settings);
+    void StopTouchControls();
+    void HandleMobileEvent(SDL_Event* event);
+    void HandleMobileKey(const brls::KeyState& key);
+    void LayoutTouchControls(float x, float y, float width, float height);
+    void UpdateTouchControls(std::chrono::steady_clock::time_point now);
+    void DrawTouchControls(NVGcontext* vg);
+    void HandleTouchEvent(nxnow::touch::TouchEvent event);
+    // Mouse mode, as L3 + R3 chooses it, from the « Mouse » and « Touch » buttons.
+    void SetTouchMouseMode(bool mouse);
+    brls::ControllerState TouchControllerState() const;
+    static void MergeControllerState(brls::ControllerState& into, const brls::ControllerState& other);
+    bool TouchOwnsFinger(int finger) const { return touch_pad_fingers_.count(finger) != 0; }
+    void ReadMobileKeyboard();
+#endif
 #ifdef __SWITCH__
     static void KeyboardChangedCallback(const char* text, SwkbdChangedStringArg* arg);
     static void KeyboardEnterCallback(const char* text, SwkbdDecidedEnterArg* arg);
@@ -246,6 +270,31 @@ private:
     std::string keyboard_text_;
 #ifdef __SWITCH__
     SwkbdInline inline_keyboard_ {};
+#endif
+#ifdef NXNOW_MOBILE
+    nxnow::touch::TouchGamepad touch_pad_;
+    // Settings › Advanced options: off, nothing of the controller shows.
+    bool touch_controls_enabled_ = true;
+    bool virtual_keyboard_enabled_ = true;
+    // Fingers that landed on a control: they are the controller's, not the mouse's.
+    std::set<int> touch_pad_fingers_;
+    // Where the view is, and what the controller was last laid out for.
+    float touch_origin_x_ = 0.0f;
+    float touch_origin_y_ = 0.0f;
+    std::array<float, 7> touch_layout_ {};
+    // Touches reach the controller only while it is drawn.
+    bool touch_pad_drawn_ = false;
+    // Shown unless the player hid it for this game.
+    bool touch_pad_wanted_ = true;
+    bool touch_controller_in_hand_ = false;
+    bool touch_keyboard_requested_ = false;
+    // View and Menu held together on screen: since when (exit chord).
+    std::chrono::steady_clock::time_point touch_view_menu_since_ {};
+    std::chrono::steady_clock::time_point touch_started_at_ {};
+    bool mobile_events_subscribed_ = false;
+    brls::Event<SDL_Event*>::Subscription mobile_event_subscription_ {};
+    brls::Event<brls::KeyState>::Subscription mobile_key_subscription_ {};
+    bool mobile_keyboard_shown_ = false;
 #endif
     nxnow::input::ControllerAssignments controller_assignments_;
     std::array<brls::ControllerState, nxnow::input::kRemoteControllerCount>

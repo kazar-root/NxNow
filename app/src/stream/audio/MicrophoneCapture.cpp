@@ -1,9 +1,15 @@
 #include "MicrophoneCapture.hpp"
 #include "MicrophoneDownmix.hpp"
 
+#if defined(__SWITCH__)
 #include <switch.h>
+#include <malloc.h>
 #if defined(__SWITCH2__)
 #include <switch2/services/audu.h>
+#endif
+#else
+// Phones: SDL3 records the default microphone, already converted to 48 kHz mono.
+#include <SDL3/SDL.h>
 #endif
 #include <opus.h>
 
@@ -15,7 +21,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <malloc.h>
 #include <mutex>
 #include <thread>
 
@@ -26,12 +31,14 @@ constexpr int kSampleRate = 48000;
 // RTP timestamps advance by the same amount (CONFIG_AUDIO_DURATION=10).
 constexpr int kFrameSamples = 480;
 constexpr int kBitrate = 32000;
-constexpr size_t kCaptureBufferCount = 8;
-constexpr size_t kCaptureBufferBytes = 0x1000;
 // 120 ms of voice at most; older packets are dropped first.
 constexpr size_t kMaxQueuedPackets = 12;
 constexpr auto kRetryDelay = std::chrono::seconds(3);
 constexpr auto kSilentDeviceTimeout = std::chrono::milliseconds(1000);
+
+#if defined(__SWITCH__)
+constexpr size_t kCaptureBufferCount = 8;
+constexpr size_t kCaptureBufferBytes = 0x1000;
 constexpr size_t kDeviceNameLength = 0x100;
 constexpr size_t kMaxListedDevices = 8;
 
@@ -75,6 +82,16 @@ std::string ListInputDevices()
     }
     return result.empty() ? "none" : result;
 }
+#else
+// Only the number of inputs: phone device names can carry the owner's name.
+std::string ListInputDevices()
+{
+    int count = 0;
+    SDL_AudioDeviceID* devices = SDL_GetAudioRecordingDevices(&count);
+    SDL_free(devices);
+    return std::to_string(count);
+}
+#endif
 
 } // namespace
 
@@ -89,8 +106,13 @@ struct MicrophoneCapture::Impl {
     std::deque<std::vector<uint8_t>> packets;
 
     OpusEncoder* encoder = nullptr;
+#if defined(__SWITCH__)
     std::array<AudioInBuffer, kCaptureBufferCount> buffers {};
     std::array<uint8_t*, kCaptureBufferCount> storage {};
+#else
+    SDL_AudioStream* stream = nullptr;
+    std::vector<int16_t> capture;
+#endif
     bool device_open = false;
     int channels = 2;
     std::vector<int16_t> pending;
@@ -125,6 +147,7 @@ struct MicrophoneCapture::Impl {
         return true;
     }
 
+#if defined(__SWITCH__)
     bool open_device(bool log_failure) {
         const Result init_rc = audinInitialize();
         if (R_FAILED(init_rc)) {
@@ -191,6 +214,61 @@ struct MicrophoneCapture::Impl {
         pending.clear();
     }
 
+#else
+    bool open_device(bool log_failure) {
+        const SDL_AudioSpec spec {SDL_AUDIO_S16, 1, kSampleRate};
+        stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &spec, nullptr, nullptr);
+        if (!stream) {
+            if (log_failure)
+                log(std::string("open_failed error=") + SDL_GetError() + " inputs=" + ListInputDevices());
+            return false;
+        }
+        if (!SDL_ResumeAudioStreamDevice(stream)) {
+            if (log_failure)
+                log(std::string("start_failed error=") + SDL_GetError());
+            SDL_DestroyAudioStream(stream);
+            stream = nullptr;
+            return false;
+        }
+        channels = 1;
+        capture.assign(static_cast<size_t>(kFrameSamples) * 2, 0);
+        pending.clear();
+        device_open = true;
+        device_opens.fetch_add(1, std::memory_order_relaxed);
+        log("open ok rate=48000 channels=1 frameMs=10 bitrate=" + std::to_string(kBitrate) +
+            " inputs=" + ListInputDevices());
+        return true;
+    }
+
+    void close_device() {
+        if (!device_open)
+            return;
+        SDL_DestroyAudioStream(stream);
+        stream = nullptr;
+        device_open = false;
+        pending.clear();
+    }
+
+    // Reads what SDL has recorded; false when nothing arrived within ~20 ms.
+    bool read_captured() {
+        bool got_data = false;
+        for (int wait = 0; wait < 4 && running.load(std::memory_order_acquire); ++wait) {
+            const int bytes = SDL_GetAudioStreamData(stream, capture.data(),
+                static_cast<int>(capture.size() * sizeof(int16_t)));
+            if (bytes > 0) {
+                process(capture.data(), static_cast<size_t>(bytes) / sizeof(int16_t));
+                got_data = true;
+                continue;
+            }
+            if (got_data)
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        return got_data;
+    }
+
+#endif
+
     void push_packet(const uint8_t* data, size_t size) {
         std::lock_guard<std::mutex> lock(queue_mutex);
         if (packets.size() >= kMaxQueuedPackets) {
@@ -200,10 +278,7 @@ struct MicrophoneCapture::Impl {
         packets.emplace_back(data, data + size);
     }
 
-    void process(const AudioInBuffer* buffer) {
-        const size_t frame_bytes = static_cast<size_t>(channels) * sizeof(int16_t);
-        const size_t frames = static_cast<size_t>(buffer->data_size) / frame_bytes;
-        const auto* samples = static_cast<const int16_t*>(buffer->buffer);
+    void process(const int16_t* samples, size_t frames) {
         nxnow::audio::AppendMonoFrames(samples, frames, channels, pending);
         captured_frames.fetch_add(frames, std::memory_order_relaxed);
 
@@ -253,18 +328,24 @@ struct MicrophoneCapture::Impl {
                 last_buffer = std::chrono::steady_clock::now();
             }
 
+#if defined(__SWITCH__)
             AudioInBuffer* released = nullptr;
             u32 released_count = 0;
             Result rc = audinWaitCaptureFinish(&released, &released_count, 20'000'000ULL);
             bool got_buffer = false;
             while (R_SUCCEEDED(rc) && released_count > 0 && released) {
                 got_buffer = true;
-                process(released);
+                const size_t frame_bytes = static_cast<size_t>(channels) * sizeof(int16_t);
+                process(static_cast<const int16_t*>(released->buffer),
+                        static_cast<size_t>(released->data_size) / frame_bytes);
                 (void)audinAppendAudioInBuffer(released);
                 released = nullptr;
                 released_count = 0;
                 rc = audinGetReleasedAudioInBuffer(&released, &released_count);
             }
+#else
+            const bool got_buffer = read_captured();
+#endif
 
             if (got_buffer) {
                 last_buffer = std::chrono::steady_clock::now();
@@ -290,10 +371,12 @@ MicrophoneCapture::MicrophoneCapture(LogFunction log)
 MicrophoneCapture::~MicrophoneCapture()
 {
     stop();
+#if defined(__SWITCH__)
     for (auto*& buffer : impl_->storage) {
         free(buffer);
         buffer = nullptr;
     }
+#endif
 }
 
 bool MicrophoneCapture::start()

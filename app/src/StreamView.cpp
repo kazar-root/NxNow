@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cctype>
+#include <utility>
 
 namespace
 {
@@ -112,6 +113,9 @@ StreamView::StreamView(
         ice_servers,
         stream_settings);
     session_->start();
+#ifdef NXNOW_MOBILE
+    StartTouchControls(stream_settings);
+#endif
     network_monitor_.start();
     RefreshNetworkInfo(stream_started_at_);
     
@@ -131,6 +135,9 @@ StreamView::StreamView(
 }
 
 StreamView::~StreamView() {
+#ifdef NXNOW_MOBILE
+    StopTouchControls();
+#endif
     SetKeyboardUiBlocked(false);
     ReleaseRemoteMouseButton();
     ReleasePhysicalInputs();
@@ -255,6 +262,12 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         brls::Application::getPlatform()->getInputManager()->updateUnifiedControllerState(&state);
 
         const auto input_now = std::chrono::steady_clock::now();
+#ifdef NXNOW_MOBILE
+        // The on-screen controller takes part in every shortcut, like a controller in hand.
+        LayoutTouchControls(x, y, width, height);
+        UpdateTouchControls(input_now);
+        MergeControllerState(state, TouchControllerState());
+#endif
         bool keyboard_button_held = false;
         for (int button = 0; button < brls::_BUTTON_MAX; ++button)
             keyboard_button_held = keyboard_button_held || state.buttons[button];
@@ -362,6 +375,13 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
                 OpenInlineKeyboard(state);
             keyboard_owned_input = keyboard_owned_input || keyboard_visible_;
         }
+#ifdef NXNOW_MOBILE
+        // « ABC » on the on-screen controller.
+        if (std::exchange(touch_keyboard_requested_, false) && can_open_keyboard) {
+            OpenInlineKeyboard(state);
+            keyboard_owned_input = keyboard_owned_input || keyboard_visible_;
+        }
+#endif
         // Navigation/confirm/cancel belong exclusively to the native applet.
         // Its decided-enter/cancel callbacks close it; game shortcuts stay paused.
         keyboard_owned_input = keyboard_owned_input || virtual_keyboard_capture_.active();
@@ -437,6 +457,16 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         bool touch_down = false;
         brls::Point touch_position {};
         for (const auto& touch : touches) {
+#ifdef NXNOW_MOBILE
+            // While the on-screen controller shows, the screen is the
+            // controller: no finger moves the mouse, unless « Mouse » is on.
+            // Hidden (« Touch ») or turned off, a finger is the mouse again,
+            // for launchers: it clicks where it lands.
+            if (TouchOwnsFinger(touch.fingerId) ||
+                (touch_pad_drawn_ && (touch_pad_.Editing() ||
+                                      (touch_pad_.Visible() && !launcher_mouse_.mouse_mode()))))
+                continue;
+#endif
             if (touch.pressed) {
                 touch_down = true;
                 touch_position = touch.position;
@@ -541,6 +571,16 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     if (stream_end_reason_ == nxnow::StreamEndReason::None) {
         DrawLauncherInputHint(vg, x, y, width, height, notice_now);
     }
+#ifdef NXNOW_MOBILE
+    touch_pad_drawn_ = touch_controls_enabled_ && session_ && got_frame &&
+        stream_end_reason_ == nxnow::StreamEndReason::None;
+    if (touch_pad_drawn_) {
+        DrawTouchControls(vg);
+    } else if (!touch_pad_fingers_.empty()) {
+        touch_pad_.Cancel();
+        touch_pad_fingers_.clear();
+    }
+#endif
 
     brls::Box::draw(vg, x, y, width, height, style, ctx);
 }

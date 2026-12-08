@@ -23,7 +23,10 @@ static uint64_t nxnow_now_ms(void)
 #ifdef __SWITCH__
     return armTicksToNs(armGetSystemTick()) / 1000000ULL;
 #else
-    return (uint64_t)((clock() * 1000ULL) / CLOCKS_PER_SEC);
+    // DTLS retransmission timers need wall time; clock() counts CPU time.
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t)now.tv_sec * 1000ULL + (uint64_t)now.tv_nsec / 1000000ULL;
 #endif
 }
 

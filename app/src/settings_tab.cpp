@@ -7,6 +7,9 @@
 #include "stream_diagnostics.hpp"
 #include "ui_action_guard.hpp"
 #include "ui_helpers.hpp"
+#if defined(NXNOW_MOBILE)
+#include "platform/mobile_platform.hpp"
+#endif
 
 #include <array>
 #include <cctype>
@@ -308,6 +311,9 @@ bool SettingsTab::SaveChanges(brls::View* view)
     draft_settings_ = saved_settings_;
     SetInterfaceLanguage(saved_settings_.interface_language);
     SetStreamDiagnosticsEnabled(saved_settings_.debug_diagnostics);
+#if defined(NXNOW_MOBILE)
+    nxnow::mobile::SetAvoidNotch(saved_settings_.avoid_notch);
+#endif
     dirty_ = false;
     RefreshSummary();
     UpdateOptionValues();

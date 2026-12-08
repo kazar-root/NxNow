@@ -9,6 +9,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdarg>
 #include <cstdint>
@@ -600,7 +601,24 @@ void GLVideoRenderer::drawLatest(NVGcontext* vg, int width, int height,
 #endif
     }
 
-    glViewport(0, 0, width, height);
+    // `width` and `height` are interface units; Borealis's viewport covers the
+    // whole drawable in pixels (3x on an iPhone). Draw over all of it, then
+    // give it back unchanged to the interface drawn on top.
+    GLint viewport[4] = {0, 0, width, height};
+    glGetIntegerv(GL_VIEWPORT, viewport);
+#if defined(NXNOW_MOBILE)
+    // Kept clear of the notch with the interface when the setting asks for
+    // it: Borealis's margins are in pixels too. OpenGL counts y upwards.
+    const GLint inset_left = static_cast<GLint>(std::lround(brls::Application::contentInsetLeft));
+    const GLint inset_top = static_cast<GLint>(std::lround(brls::Application::contentInsetTop));
+    const GLint inset_right = static_cast<GLint>(std::lround(brls::Application::contentInsetRight));
+    const GLint inset_bottom = static_cast<GLint>(std::lround(brls::Application::contentInsetBottom));
+    glViewport(viewport[0] + inset_left, viewport[1] + inset_bottom,
+               std::max(1, viewport[2] - inset_left - inset_right),
+               std::max(1, viewport[3] - inset_top - inset_bottom));
+#else
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+#endif
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_STENCIL_TEST);
     glDisable(GL_DEPTH_TEST);
@@ -682,6 +700,7 @@ void GLVideoRenderer::drawLatest(NVGcontext* vg, int width, int height,
     glEnable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
 
     auto render_time = LiGetMillis() - before_render;
     timeCount += render_time;

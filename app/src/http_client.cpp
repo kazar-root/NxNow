@@ -1,6 +1,9 @@
 #include "http_client.hpp"
 
 #include <curl/curl.h>
+#if defined(NXNOW_MOBILE)
+#include "platform/mobile_platform.hpp"
+#endif
 
 #include <cmath>
 #include <ctime>
@@ -85,6 +88,14 @@ bool ConfigureHttpTls(CURL* curl) noexcept
 #ifdef __SWITCH__
     if (curl_easy_setopt(curl, CURLOPT_CAINFO,
             "romfs:/certs/DigiCertGlobalRootG3.pem") != CURLE_OK)
+        return false;
+#elif defined(NXNOW_MOBILE)
+    // Mozilla's CA list, bundled with the app (mbedtls cannot read the phone's store).
+    const std::string_view certificate = mobile::BundledFile("certs/cacert.pem");
+    if (certificate.empty())
+        return false;
+    curl_blob blob {const_cast<char*>(certificate.data()), certificate.size(), CURL_BLOB_NOCOPY};
+    if (curl_easy_setopt(curl, CURLOPT_CAINFO_BLOB, &blob) != CURLE_OK)
         return false;
 #endif
     return true;

@@ -2,6 +2,7 @@
 #include "carousel_policy.hpp"
 #include "localization.hpp"
 #include <borealis/core/touch/tap_gesture.hpp>
+#include <borealis/core/touch/pan_gesture.hpp>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -30,6 +31,19 @@ GameCarouselView::GameCarouselView(std::function<void(const std::string&)> selec
         if (static_cast<size_t>(target) == selected_) ActivateSelected();
         else Select(static_cast<size_t>(target), true);
     }));
+#if defined(NXNOW_MOBILE)
+    // A swipe moves through the covers either way: one cover per step of the
+    // swipe, at least one. (A tap only reaches the covers shown to the right.)
+    addGestureRecognizer(new brls::PanGestureRecognizer([this](brls::PanGestureStatus status, brls::Sound*) {
+        if (status.state != brls::GestureState::END || items_.empty()) return;
+        const float swipe = status.position.x - status.startPosition.x;
+        if (std::abs(swipe) < 24) return;
+        int steps = static_cast<int>(std::lround(-swipe / kStep));
+        if (steps == 0) steps = swipe < 0 ? 1 : -1;
+        brls::Application::giveFocus(this);
+        MoveSelection(steps);
+    }, brls::PanAxis::HORIZONTAL));
+#endif
 }
 std::string GameCarouselView::SelectedIdentity() const
 { return items_.empty() || IsNextPageSelected() || IsPreviousPageSelected() ? std::string {} : items_[SelectedImageIndex()].id; }

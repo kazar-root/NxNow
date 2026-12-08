@@ -116,10 +116,32 @@ void StreamView::DrawLauncherInputHint(
         : is_wow_session_
             ? "WoW: A/B and X/Y swapped | ZR + R3 = chat | L3 + R3 = mouse"
             : "Gamepad mode | L3 + R3 = mouse | R3 + ZR = keyboard";
+    const char* extra_key = "D-pad = keyboard arrows | Minus = Escape | R3 + ZR = keyboard | USB: automatic";
+#ifdef NXNOW_MOBILE
+    // Played on the touchscreen: its own buttons, under the names they carry.
+    if (touch_pad_drawn_ && !touch_controller_in_hand_)
+    {
+        if (launcher_mouse_.mouse_mode())
+        {
+            key = "Mouse: tap the game to click there | left stick = pointer | RT = click | LT = right click";
+            extra_key = "D-pad = arrows | View = Escape | Mouse again = controller";
+        }
+        else if (!touch_pad_.Visible())
+        {
+            key = "Touch: tap the game to click there | ABC = keyboard";
+            extra_key = "Touch again: the controller comes back";
+        }
+        else
+        {
+            key = "Controller | Mouse or Touch: to click in launchers | ABC = keyboard";
+            extra_key = "Hold View + Menu to leave the game";
+        }
+    }
+#endif
     const std::string text = nxnow::Tr(key);
     const std::string extra = nxnow::Tr(now < intro_notice_until_
         ? "Escape sent. Confirm in the game if requested."
-        : "D-pad = keyboard arrows | Minus = Escape | R3 + ZR = keyboard | USB: automatic");
+        : extra_key);
     const float box_width = std::min(width - 32.0f,
         std::max(nxnow::ui::TextWidth(text, 16, nxnow::ui::FontRole::Medium),
             nxnow::ui::TextWidth(extra, 14, nxnow::ui::FontRole::Medium)) + 36.0f);

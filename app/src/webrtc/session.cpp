@@ -17,9 +17,10 @@
 
 #ifdef __SWITCH__
 #include <sys/stat.h>
-
-extern "C" int udp_socket_receive_buffer_bytes;
 #endif
+
+// libpeer's socket.c: the UDP receive buffer the system accepted.
+extern "C" int udp_socket_receive_buffer_bytes;
 
 using namespace nxnow::webrtc::internal;
 
@@ -92,8 +93,11 @@ WebRtcSession::WebRtcSession(
 #if defined(__SWITCH2__)
     // Switch 2: no NVDEC path, frames are decoded in software and drawn with Vulkan.
     renderer_ = std::make_unique<VulkanVideoRenderer>(settings_.image_quality_mode);
-#else
+#elif defined(USE_DK_RENDERER)
     renderer_ = std::make_unique<DKVideoRenderer>(settings_.image_quality_mode);
+#else
+    // Phones: OpenGL ES, the renderer Borealis draws the interface with.
+    renderer_ = std::make_unique<GLVideoRenderer>();
 #endif
     audio_ = std::make_unique<AudioPipeline>();
     audio_->configure(settings_.audio_volume, settings_.audio_buffer_ms);
@@ -121,6 +125,9 @@ WebRtcSession::WebRtcSession(
 #if defined(__SWITCH2__)
     if (decoder_setup_result_ == 0)
         video_backend_name_ = "FFmpeg-SW-3T/Vulkan-upload";
+#elif !defined(USE_DK_RENDERER)
+    if (decoder_setup_result_ == 0)
+        video_backend_name_ = "FFmpeg-SW-3T/OpenGL-upload";
 #else
     if (decoder_setup_result_ == 0 && decoder_->uses_hardware_frames())
         video_backend_name_ = "NVDEC-NVTEGRA/Deko3D-zero-copy";

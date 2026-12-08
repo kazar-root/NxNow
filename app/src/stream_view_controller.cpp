@@ -56,6 +56,23 @@ void StreamView::PollControllerStates(std::chrono::steady_clock::time_point now)
         sources_connected[index + 1] = true;
         input->updateControllerState(&source_states[index + 1], static_cast<int>(index));
     }
+#ifdef NXNOW_MOBILE
+    // The on-screen controller is player 1: on its own, like the Switch's
+    // handheld controls, or merged into the first controller in hand.
+    if (!touch_controls_enabled_)
+    {
+        // Turned off in the settings: only controllers in hand play.
+    }
+    else if (count == 0)
+    {
+        sources_connected[0] = true;
+        source_states[0] = TouchControllerState();
+    }
+    else
+    {
+        MergeControllerState(source_states[1], TouchControllerState());
+    }
+#endif
 #endif
 
     const auto released = controller_assignments_.Update(sources_connected);

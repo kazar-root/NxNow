@@ -60,3 +60,25 @@ Moonlight-Switch et restent sous GPL-3.0. La vidéo est décodée en logiciel pa
 FFmpeg (`extern/ffmpeg`) : il n'y a pas de décodage NVDEC sur Switch 2. Les raccourcis du
 menu HOME ne sont pas proposés, car leur installation demande les patchs de signature
 d'Atmosphère.
+
+## Version iPhone et iPad
+
+`cmake/mobile.cmake` (option CMake `-DPLATFORM_IOS=ON`) produit `NxNow-iOS.ipa` ; la
+construction est décrite dans [MOBILE.md](MOBILE.md). La version Android est en préparation. Borealis y tourne sur SDL3 et OpenGL ES 3, la vidéo est décodée en
+logiciel par FFmpeg (H.264 et HEVC) et dessinée par `GLVideoRenderer`. Les sources des
+bibliothèques sont dans `third_party/mobile/` et `extern/libpeer/third_party/` :
+
+| Composant | Rôle dans NxNow | Licence | Source |
+| --- | --- | --- | --- |
+| SDL3 (fork XITRIX, `cca2894a`) | Fenêtre, entrées, audio, micro | zlib | `third_party/mobile/SDL3-XITRIX-cca2894a.tar.gz` |
+| FFmpeg 7.1.2 (sans `--enable-gpl`) | Décodage vidéo logiciel | LGPL-2.1-or-later | `third_party/mobile/ffmpeg-7.1.2.tar.xz` |
+| curl 8.16.0 | HTTPS | curl (MIT-like) | `third_party/mobile/curl-8.16.0.tar.xz` |
+| opus 1.6.1 | Son du jeu et micro | BSD-3-Clause | `third_party/mobile/opus-1.6.1.tar.gz` |
+| jansson 2.14 | JSON | MIT | `third_party/mobile/jansson-2.14.tar.gz` |
+| mbedtls, libsrtp, usrsctp, cJSON | TLS, WebRTC | Apache-2.0, BSD-3-Clause, BSD-3-Clause, MIT (`licenses/`) | `extern/libpeer/third_party/` |
+| libromfs | Ressources intégrées | MIT (`licenses/libromfs-MIT.txt`) | `extern/borealis/library/lib/extern/libromfs/` |
+| Certificats Mozilla (`cacert-2026-12-03.pem`) | Racines TLS | MPL-2.0 | https://curl.se/ca/cacert.pem |
+| Manette tactile de LunaONE | Manette à l'écran | GPL-3.0-only | `app/src/input/touch_gamepad.*`, `touch_pad_paint.hpp` |
+
+L'IPA est publiée sans signature : AltStore ou Sideloadly la signent avec l'identifiant Apple
+du joueur.

@@ -6,6 +6,10 @@
 #include <borealis/core/font.hpp>
 #include <borealis/core/touch/tap_gesture.hpp>
 
+#if defined(NXNOW_MOBILE)
+#include "platform/mobile_platform.hpp"
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -21,6 +25,20 @@ namespace
 constexpr std::array<const char*, 5> kFontNames {
     "regular", "nxnow-semibold", "nxnow-bold", "nxnow-extrabold", "nxnow-mono"};
 
+// path is relative to the resources, e.g. "font/Nunito-Medium.ttf".
+bool LoadBundledFont(const char* name, const char* path)
+{
+#if defined(NXNOW_MOBILE)
+    // Phones embed the resources in the app: the font is read from memory.
+    const std::string_view font = nxnow::mobile::BundledFile(path);
+    return !font.empty() &&
+           brls::Application::loadFontFromMemory(
+               name, const_cast<char*>(font.data()), font.size(), false);
+#else
+    return brls::Application::loadFontFromFile(name, std::string(BRLS_ASSET("")) + path);
+#endif
+}
+
 }
 
 void InitializeThemeAndFonts()
@@ -31,10 +49,10 @@ void InitializeThemeAndFonts()
         "font/Nunito-ExtraBold.ttf", "font/IBMPlexMono-Medium.ttf"};
     for (size_t index = 0; index < paths.size(); ++index)
     {
-        if (!brls::Application::loadFontFromFile(kFontNames[index], std::string(BRLS_ASSET("")) + paths[index]))
+        if (!LoadBundledFont(kFontNames[index], paths[index]))
             throw std::runtime_error("Cannot load bundled NxNow font: " + std::string(paths[index]));
     }
-    if (!brls::Application::loadFontFromFile("nxnow-cjk", BRLS_ASSET("font/NXNow-CJK.ttf")))
+    if (!LoadBundledFont("nxnow-cjk", "font/NXNow-CJK.ttf"))
         throw std::runtime_error("Cannot load bundled NxNow Chinese fallback font");
 
     std::vector<int> fallbacks {brls::Application::getFont("nxnow-cjk")};
