@@ -17,8 +17,15 @@ if [[ ! -f "$nro" ]]; then
     printf 'Missing build artifact: %s\n' "$nro" >&2
     exit 1
 fi
-python3 "$repo/scripts/verify-nro-assets.py" "$nro" --resources "$repo/resources"
+# The Switch 2 build (build/switch2) is published as NxNow-Switch2.nro.
+verify_options=()
+asset_name=NxNow.nro
+if [[ "$build_directory" == switch2 ]]; then
+    verify_options=(--switch2)
+    asset_name=NxNow-Switch2.nro
+fi
+python3 "$repo/scripts/verify-nro-assets.py" "$nro" --resources "$repo/resources" ${verify_options[@]+"${verify_options[@]}"}
 release_directory="$repo/../NxNow$version"
 mkdir -p "$release_directory"
-cp "$nro" "$release_directory/NxNow.nro"
-printf 'Packaged standalone NRO: %s/NxNow.nro\n' "$release_directory"
+cp "$nro" "$release_directory/$asset_name"
+printf 'Packaged standalone NRO: %s/%s\n' "$release_directory" "$asset_name"

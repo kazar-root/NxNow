@@ -118,6 +118,9 @@ void Slider::onLayout()
 
 View* Slider::getDefaultFocus()
 {
+    if (this->getVisibility() != Visibility::VISIBLE)
+        return nullptr;
+
     return pointer;
 }
 
@@ -139,7 +142,7 @@ void Slider::buttonsProcessing()
 
         if (state.buttons[BUTTON_NAV_RIGHT])
         {
-            setProgress(progress += step / Application::getFPS());
+            setProgress(progress += step * Application::getFrameTime());
             if (progress >= 1 && !repeat)
             {
                 repeat = true;
@@ -150,7 +153,7 @@ void Slider::buttonsProcessing()
 
         if (state.buttons[BUTTON_NAV_LEFT])
         {
-            setProgress(progress -= step / Application::getFPS());
+            setProgress(progress -= step * Application::getFrameTime());
             if (progress <= 0 && !repeat)
             {
                 repeat = true;

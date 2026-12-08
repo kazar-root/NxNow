@@ -2,7 +2,7 @@
 
 <img src="resources/icon/nxnow-logo-original.png" alt="NxNow logo" width="240" />
 
-# V0.2e NxNow
+# V0.2f NxNow
 
 ### Your PC games. Your Nintendo Switch. Anywhere.
 
@@ -17,6 +17,16 @@ Beautiful design · Multilingual experience · Controller-first navigation · Cl
 </div>
 
 ---
+
+## What's new in v0.2f
+
+Two new things in this update: **a version for Nintendo Switch 2** and **microphone support**.
+
+- **NxNow now runs on Nintendo Switch 2.** Download **`NxNow-Switch2.nro`** for a Switch 2. **`NxNow.nro`** remains the version for Switch, Switch OLED and Switch Lite. See [Nintendo Switch 2](#nintendo-switch-2) for installation and differences.
+- **Talk in your games with a microphone.** Connect a headset with a microphone to the console, then set **Settings › Advanced options › Controls & audio › Microphone** to **Enabled**. Your voice is sent to the game from the next launch. See [Microphone](#microphone).
+- **The microphone is off by default.** Nothing is captured until you turn it on, and only while a game is streaming. Both versions include it.
+
+All the improvements from v0.2e are included. **The application and hbmenu identify this release as 0.2.5.**
 
 ## What's new in v0.2e
 
@@ -80,7 +90,7 @@ Whether you're exploring your library, launching a game, waiting for a server, o
 - **A more personal experience.** Discover free-to-play titles, explore game details, and fine-tune your streaming profile, audio, server, and controls.
 - **Made for real gameplay.** Gamepad support, a controller-based mouse and keyboard mode, a Switch virtual keyboard, and USB keyboard/mouse support where available.
 - **Helpful little details.** A streamlined sign-in flow using a QR code, animated loading screens, a clear queue experience, and an optional in-game performance HUD.
-- **Quick access.** Create a HOME menu shortcut for a game using the built-in shortcut feature, subject to its installation requirements.
+- **Quick access.** Create a HOME menu shortcut for a game using the built-in shortcut feature, subject to its installation requirements (Switch, Switch OLED and Switch Lite).
 
 **Compatible titles can include games launched through Steam, EA, Battle.net, and other GeForce NOW-supported services.** Game access still depends on your account, game ownership or entitlement, region, and GeForce NOW availability.
 
@@ -133,6 +143,28 @@ The interface supports **English, Simplified Chinese, Spanish, Russian, Italian,
 
 NxNow keeps its account-related local data and settings in `sdmc:/switch/NXNow/`. To update, replace the NRO while preserving that folder.
 
+### Nintendo Switch 2
+
+NxNow has a separate Switch 2 build. It needs a Switch 2 homebrew environment that runs Switch 2 NROs in application mode, such as KaiHEN title takeover with the Homebrew Menu.
+
+1. Download **`NxNow-Switch2.nro`** (not `NxNow.nro`, which is for Switch, Switch OLED and Switch Lite).
+2. Copy it to `sdmc:/switch/NXNow/NxNow.nro`. Keep only one NxNow NRO in that folder.
+3. Start NxNow from the Homebrew Menu and sign in as above.
+
+Differences from the Switch version:
+
+- Video is decoded by the console's CPU and drawn with Vulkan. The **Quality** profile streams in 1080p at 60 FPS.
+- The interface follows the console's display: 1080p in handheld mode, and the TV output when docked.
+- HOME Menu shortcuts are not available: installing them needs Atmosphère's signature patches.
+
+### Microphone
+
+1. Connect a headset with a microphone to the console: to the headphone jack, or a USB headset.
+2. In NxNow, open **Settings › Advanced options › Controls & audio**, set **Microphone** to **Enabled**, then save.
+3. Launch your game. In its voice-chat options, choose the default microphone.
+
+Voice chat works in games that support it. If the headset is connected after the game starts, NxNow detects it within a few seconds.
+
 By default, NxNow follows your console language for its interface and requests the same language from GeForce NOW when launching a game. A manual language choice takes priority; the game must support the requested language and may retain its own language settings.
 
 ### In-game shortcuts
@@ -168,6 +200,8 @@ If you like NxNow, you might also enjoy **[LunaNX](https://github.com/kazar-root
 ## Acknowledgements & credits
 
 A very special thank-you to **[Blade-Punisher and SwitchNOW](https://github.com/Blade-Punisher/SwitchNOW)**. Without that project, I might never have been inspired to build NxNow.
+
+Thank you to **[XITRIX](https://github.com/XITRIX)**, whose Moonlight-Switch and Borealis work brought Switch 2 support (Vulkan rendering, SDL3 window, Switch 2 input), and to **Zak Thompson**, whose Switch 2 port of LunaNX is the basis of the NxNow Switch 2 build.
 
 My thanks also go to the developers of **OpenNOW / OpenCloudGaming** and the open-source communities and maintainers behind **devkitPro, libnx, Deko3D, Borealis, FFmpeg, and libpeer**. Their work and contributions make projects like this possible. All applicable original authorship and copyright notices must be preserved.
 

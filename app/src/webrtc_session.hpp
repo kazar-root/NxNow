@@ -20,12 +20,15 @@
 #include "peer.h"
 #include "stream/ffmpeg/FFmpegVideoDecoder.hpp"
 #include "stream/IVideoRenderer.hpp"
-#if defined(USE_DK_RENDERER)
+#if defined(__SWITCH2__)
+#include "stream/vulkan/VulkanVideoRenderer.hpp"
+#elif defined(USE_DK_RENDERER)
 #include "stream/deko3d/DKVideoRenderer.hpp"
 #else
 #include "stream/OpenGL/GLVideoRenderer.hpp"
 #endif
 #include "stream/audio/AudioPipeline.hpp"
+#include "stream/audio/MicrophoneCapture.hpp"
 
 typedef struct json_t json_t;
 
@@ -149,6 +152,10 @@ private:
     std::atomic<int> rendered_video_width_ {0};
     std::atomic<int> rendered_video_height_ {0};
     std::unique_ptr<AudioPipeline> audio_;
+    // Created only when the microphone setting is on and the offer has a
+    // voice m-line. Set and read under peer_mutex_.
+    std::unique_ptr<MicrophoneCapture> microphone_;
+    std::vector<uint8_t> microphone_packet_;
     int decoder_setup_result_ = -1;
     int hardware_decoder_setup_result_ = 0;
     bool decoder_fallback_used_ = false;

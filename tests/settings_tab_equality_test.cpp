@@ -27,6 +27,7 @@ int main()
     check(&Settings::audio_enabled, false);
     check(&Settings::audio_volume, 1000);
     check(&Settings::audio_buffer_ms, 80);
+    check(&Settings::microphone_enabled, true);
     check(&Settings::video_backend, "Software");
     check(&Settings::debug_diagnostics, true);
     check(&Settings::stats_overlay_enabled, true);

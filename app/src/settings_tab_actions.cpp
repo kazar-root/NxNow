@@ -594,6 +594,14 @@ bool SettingsTab::ToggleAudio(brls::View* view)
     return true;
 }
 
+bool SettingsTab::ToggleMicrophone(brls::View* view)
+{
+    (void)view;
+    draft_settings_.microphone_enabled = !draft_settings_.microphone_enabled;
+    MarkDirty();
+    return true;
+}
+
 bool SettingsTab::CycleAudioVolume(brls::View* view)
 {
     (void)view;

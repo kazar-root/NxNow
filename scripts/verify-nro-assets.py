@@ -3,7 +3,7 @@ from pathlib import Path
 import struct
 
 
-def verify(nro_path, resources):
+def verify(nro_path, resources, switch2=False):
     data = nro_path.read_bytes()
     if data[0x10:0x14] != b"NRO0":
         raise ValueError("Not a Nintendo Switch NRO")
@@ -23,9 +23,11 @@ def verify(nro_path, resources):
         if title != "NxNow" or author != "KazaR-RooT":
             raise ValueError(f"Wrong HB Menu metadata for language {language}: {title}, {author}")
     version = c_string(nacp[0x3060:0x3070])
-    if version != "0.2.4":
-        raise ValueError(f"Wrong NRO version: {version}")
-    print("PASS HB Menu: NxNow / KazaR-RooT / 0.2.4; supplied icon; all 16 languages")
+    header = (resources.parent / "app/src/app_version.hpp").read_text(encoding="utf-8")
+    expected_version = header.split('#define NXNOW_APP_VERSION "', 1)[1].split('"', 1)[0]
+    if version != expected_version:
+        raise ValueError(f"Wrong NRO version: {version}, expected {expected_version}")
+    print(f"PASS HB Menu: NxNow / KazaR-RooT / {version}; supplied icon; all 16 languages")
     offset, size = struct.unpack_from("<QQ", data, executable_size + 40)
     romfs = data[executable_size + offset:executable_size + offset + size]
     header = struct.unpack_from("<10Q", romfs)
@@ -69,12 +71,24 @@ def verify(nro_path, resources):
         if entries.get(path) != asset.read_bytes():
             raise ValueError(f"NRO asset missing or stale: {path}")
         print(f"PASS embedded {path}: {len(entries[path])} bytes")
-    for path in ("shaders/fill_vsh.dksh", "shaders/fill_fsh.dksh", "shaders/fill_aa_fsh.dksh",
-                 "shaders/nxnow_video_vsh.dksh", "shaders/nxnow_video_fsh.dksh",
-                 "shortcut/NXNowShortcut.nro", "shortcut/NXNowForwarderInstaller.nro",
-                 "licenses/LICENSE.txt", "licenses/forwarder-LICENSE.txt"):
+    runtime = ["licenses/LICENSE.txt", "licenses/forwarder-LICENSE.txt"]
+    if not switch2:
+        runtime += ["shaders/fill_vsh.dksh", "shaders/fill_fsh.dksh", "shaders/fill_aa_fsh.dksh",
+                    "shaders/nxnow_video_vsh.dksh", "shaders/nxnow_video_fsh.dksh",
+                    "shortcut/NXNowShortcut.nro", "shortcut/NXNowForwarderInstaller.nro"]
+    for path in runtime:
         if not entries.get(path):
             raise ValueError(f"Missing embedded runtime asset: {path}")
+    stale = [path for path in entries if "now" in path.lower() and "nxnow" not in path.lower()]
+    if stale:
+        raise ValueError(f"Stale branded asset names: {stale}")
+    if switch2:
+        # Switch 2: Vulkan shaders are compiled into the executable, no HOME shortcuts.
+        if any(path.startswith(("shaders/", "shortcut/")) for path in entries):
+            raise ValueError("Switch 2 NRO must not carry deko3d shaders or HOME shortcut tools")
+        print("PASS embedded licenses; no deko3d shaders or HOME tools (Switch 2); NxNow asset names")
+        print(f"PASS NRO executable and RomFS: {len(data)} bytes, {len(entries)} files")
+        return
     installer = resources.parent / "tools/nxnow-forwarder-installer/nxnow-forwarder-installer.nro"
     if entries["shortcut/NXNowForwarderInstaller.nro"] != installer.read_bytes():
         raise ValueError("Embedded HOME installer is stale")
@@ -84,9 +98,6 @@ def verify(nro_path, resources):
     shortcut_icon = shortcut[shortcut_size + icon_offset:shortcut_size + icon_offset + icon_size]
     if shortcut_icon != (resources / "icon/nxnow-icon.jpg").read_bytes():
         raise ValueError("Embedded shortcut icon is stale")
-    stale = [path for path in entries if "now" in path.lower() and "nxnow" not in path.lower()]
-    if stale:
-        raise ValueError(f"Stale branded asset names: {stale}")
     print("PASS embedded shaders, auxiliary tools and licenses; NxNow asset names")
     print(f"PASS NRO executable and RomFS: {len(data)} bytes, {len(entries)} files")
 
@@ -95,5 +106,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Verify the final NRO contains exact bundled UI assets.")
     parser.add_argument("nro", type=Path)
     parser.add_argument("--resources", type=Path, default=Path("resources"))
+    parser.add_argument("--switch2", action="store_true", help="the NRO is the Switch 2 build")
     arguments = parser.parse_args()
-    verify(arguments.nro, arguments.resources)
+    verify(arguments.nro, arguments.resources, arguments.switch2)

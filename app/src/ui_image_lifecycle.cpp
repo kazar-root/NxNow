@@ -3,6 +3,9 @@
 
 #if defined(__SWITCH__) && defined(BOREALIS_USE_DEKO3D)
 #include <borealis/platforms/switch/switch_video.hpp>
+#elif defined(__SWITCH2__)
+#include <borealis/platforms/switch/switch2_vulkan.hpp>
+#include <mutex>
 #endif
 
 namespace nxnow::ui
@@ -14,6 +17,12 @@ void WaitForImageGpu()
         brls::Application::getPlatform()->getVideoContext());
     if (context)
         context->getQueue().waitIdle();
+#elif defined(__SWITCH2__)
+    // NanoVG's Vulkan backend frees a texture at once: let submitted frames finish first.
+    if (auto* context = brls::Switch2VulkanContext::current()) {
+        std::lock_guard<std::mutex> lock(context->queueMutex);
+        vkQueueWaitIdle(context->queue);
+    }
 #endif
 }
 

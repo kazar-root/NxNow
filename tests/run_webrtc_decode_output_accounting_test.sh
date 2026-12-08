@@ -15,6 +15,7 @@ fi
 "${CXX:-g++}" "${cxxflags[@]}" tests/webrtc_decode_output_accounting_test.cpp \
     app/src/webrtc/media.cpp app/src/webrtc/shared.cpp \
     app/src/stream/ffmpeg/FFmpegVideoDecoder.cpp app/src/stream/ffmpeg/AVFrameHolder.cpp \
+    tests/stream_stubs/microphone_capture_stub.cpp \
     -Wl,--gc-sections,--wrap=avcodec_send_packet,--wrap=avcodec_receive_frame \
     -lavcodec -lavutil -ljansson -o "$out/test"
 "$out/test"

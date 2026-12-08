@@ -2,6 +2,9 @@
 #include <switch.h>
 #include <sys/stat.h>
 #endif
+#ifdef __SWITCH2__
+#include <switch2/services/vi2.h>
+#endif
 
 #include <curl/curl.h>
 
@@ -44,6 +47,37 @@ void AppendBootLog(const std::string& line)
 
     stream << line << '\n';
 }
+
+#ifdef __SWITCH2__
+} // namespace
+
+// From Borealis's switch_wrapper.c: the UDP receive buffer the socket driver accepted.
+extern "C" u32 brls_switch2_udp_rx_buf_size;
+
+namespace
+{
+
+// Switch 2: console mode, window and display sizes, refresh rate and UDP buffer, for
+// testers' boot logs.
+void AppendSwitch2DisplayLog()
+{
+    u32 width = 0, height = 0;
+    nwindowGetDimensions(nwindowGetDefault(), &width, &height);
+    s32 default_width = 0, default_height = 0;
+    appletGetDefaultDisplayResolution(&default_width, &default_height);
+    u32 hz = 0;
+    bool vrr = false;
+    Vi2Display* display = nullptr;
+    if (R_SUCCEEDED(nwindowGetVi2Display(nwindowGetDefault(), &display)))
+        vi2QueryDisplayRefreshRate(display, &hz, &vrr);
+    AppendBootLog(std::string("switch2: mode=") +
+                  (appletGetOperationMode() == AppletOperationMode_Handheld ? "handheld" : "docked") +
+                  " window=" + std::to_string(width) + "x" + std::to_string(height) +
+                  " default=" + std::to_string(default_width) + "x" + std::to_string(default_height) +
+                  " refresh=" + std::to_string(hz) + "Hz vrr=" + (vrr ? "on" : "off") +
+                  " udp_rx=" + std::to_string(brls_switch2_udp_rx_buf_size));
+}
+#endif
 
 void ShowStartupFailure(const std::string& message)
 {
@@ -124,6 +158,9 @@ int main(int argc, char* argv[])
         brls::Application::createWindow("NxNow");
         nxnow::ui::InitializeThemeAndFonts();
         AppendBootLog("boot: window created");
+#ifdef __SWITCH2__
+        AppendSwitch2DisplayLog();
+#endif
 
         // Plus is an in-game Xbox Start/Guide input. Borealis otherwise binds
         // BUTTON_START globally to Application::quit() before StreamView sees it.

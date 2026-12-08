@@ -5,7 +5,14 @@ if (NOT DEFINED ENV{DEVKITPRO})
 endif ()
 
 set(DEVKITPRO $ENV{DEVKITPRO})
-set(CMAKE_TOOLCHAIN_FILE ${DEVKITPRO}/cmake/Switch.cmake CACHE FILEPATH "devkitPro Switch toolchain")
+# -DPLATFORM_SWITCH2=ON builds the Switch 2 version with libounce and OunceVK (Vulkan) in
+# place of libnx and deko3d. Use a separate build directory (scripts/build-switch2.sh).
+option(PLATFORM_SWITCH2 "Build for Switch 2 (libounce, Vulkan)" OFF)
+if (PLATFORM_SWITCH2)
+    set(CMAKE_TOOLCHAIN_FILE ${DEVKITPRO}/libounce/cmake/Switch2.cmake CACHE FILEPATH "Switch 2 toolchain (libounce)")
+else ()
+    set(CMAKE_TOOLCHAIN_FILE ${DEVKITPRO}/cmake/Switch.cmake CACHE FILEPATH "devkitPro Switch toolchain")
+endif ()
 
 project(NxNow LANGUAGES C CXX)
 
@@ -13,17 +20,26 @@ project(NxNow LANGUAGES C CXX)
 set(NXNOW_PATH_MAP_FROM "${CMAKE_SOURCE_DIR}")
 include("${CMAKE_SOURCE_DIR}/cmake/nxnow-path-map.cmake")
 
-set(NXNOW_VERSION "0.2.4" CACHE STRING "NxNow application version")
+set(NXNOW_VERSION "0.2.5" CACHE STRING "NxNow application version")
 if (NOT NXNOW_VERSION MATCHES "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$")
     message(FATAL_ERROR "NXNOW_VERSION must use major.minor or major.minor.patch format")
 endif ()
 
 set(PLATFORM_SWITCH ON)
-# One Deko3D application supports both NVDEC zero-copy and software-decoded
-# YUV uploads. Decoder selection is a runtime setting rather than a build type.
 set(USE_GLFW OFF CACHE BOOL "Disable GLFW for unified Deko3D" FORCE)
-set(USE_DEKO3D ON CACHE BOOL "Use Deko3D on Switch" FORCE)
-set(BOREALIS_USE_DEKO3D ON CACHE BOOL "Use Borealis Deko3D driver" FORCE)
+if (PLATFORM_SWITCH2)
+    # Switch 2: Borealis draws with Vulkan, SDL3 only provides the native window,
+    # and video is decoded in software (no NVDEC path through libounce).
+    set(USE_DEKO3D OFF CACHE BOOL "No Deko3D on Switch 2" FORCE)
+    set(BOREALIS_USE_DEKO3D OFF CACHE BOOL "No Deko3D on Switch 2" FORCE)
+    set(BOREALIS_USE_VULKAN ON CACHE BOOL "Borealis Vulkan driver on Switch 2" FORCE)
+    set(USE_SDL3 ON CACHE BOOL "SDL3 window on Switch 2" FORCE)
+else ()
+    # One Deko3D application supports both NVDEC zero-copy and software-decoded
+    # YUV uploads. Decoder selection is a runtime setting rather than a build type.
+    set(USE_DEKO3D ON CACHE BOOL "Use Deko3D on Switch" FORCE)
+    set(BOREALIS_USE_DEKO3D ON CACHE BOOL "Use Borealis Deko3D driver" FORCE)
+endif ()
 set(USE_GLES2 OFF CACHE BOOL "Disable GLES for unified Deko3D" FORCE)
 set(USE_SDL2 OFF)
 set(USE_GLES3 OFF CACHE BOOL "Disable OpenGL ES 3 on Switch")
@@ -39,9 +55,33 @@ find_package(PkgConfig REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
 pkg_check_modules(JANSSON REQUIRED IMPORTED_TARGET jansson)
+# Microphone: libopus encodes the voice (the console's hwopus only decodes).
+pkg_check_modules(OPUS REQUIRED IMPORTED_TARGET opus)
+
+if (PLATFORM_SWITCH2)
+    # Borealis's Switch 2 window comes from XITRIX's SDL fork, at the commit
+    # Moonlight-Switch uses. Borealis does not add its own copy when SDL3::SDL3 exists.
+    include(FetchContent)
+    FetchContent_Declare(SDL3
+        URL https://github.com/XITRIX/SDL/archive/cca2894a6791954a1bbe5a5b502c6b6322535c58.tar.gz
+        URL_HASH SHA256=bb14e2a21a40c5a62539b85228a2725bc9c2519c993267c834188dae1498bc38)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+    foreach (feature OPENGL OPENGLES OPENGL_EGL VULKAN GPU RENDER_GPU)
+        set(SDL_${feature} OFF CACHE BOOL "" FORCE)
+    endforeach ()
+    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+    FetchContent_MakeAvailable(SDL3)
+    add_compile_definitions(PLATFORM_SWITCH PLATFORM_SWITCH2)
+endif ()
 
 add_subdirectory(extern/borealis/library)
 add_subdirectory(extern/libpeer)
+# The voice is sent in 10 ms Opus packets: libpeer advances the RTP
+# timestamp of its audio sender by this duration. NxNow sent no audio before.
+target_compile_definitions(peer PRIVATE CONFIG_AUDIO_DURATION=10)
 
 target_include_directories(borealis SYSTEM AFTER PUBLIC ${DEVKITPRO}/portlibs/switch/include)
 
@@ -83,7 +123,33 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     HAS_SOCKLEN_T=1
     NXNOW_APP_VERSION="${NXNOW_VERSION}"
 )
-if (PLATFORM_SWITCH)
+if (PLATFORM_SWITCH2)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        PLATFORM_SWITCH2 BOREALIS_USE_VULKAN VK_USE_PLATFORM_VI_NN)
+
+    # Vulkan video shaders, as SPIR-V in a generated header.
+    find_program(NXNOW_GLSLANG NAMES glslangValidator REQUIRED)
+    set(VIDEO_SPIRV_DIR "${CMAKE_BINARY_DIR}/video_spirv")
+    set(VIDEO_SPIRV_HEADER "${VIDEO_SPIRV_DIR}/nxnow_video_spirv.hpp")
+    set(VIDEO_SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/app/src/stream/vulkan")
+    add_custom_command(
+        OUTPUT "${VIDEO_SPIRV_HEADER}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${VIDEO_SPIRV_DIR}"
+        COMMAND ${NXNOW_GLSLANG} -V --target-env vulkan1.1 -S vert --vn nxnow_video_vsh
+            -o "${VIDEO_SPIRV_DIR}/vsh.inc" "${VIDEO_SHADER_DIR}/video_vsh.glsl"
+        COMMAND ${NXNOW_GLSLANG} -V --target-env vulkan1.1 -S frag --vn nxnow_video_fsh
+            -o "${VIDEO_SPIRV_DIR}/fsh.inc" "${VIDEO_SHADER_DIR}/video_fsh.glsl"
+        COMMAND ${NXNOW_GLSLANG} -V --target-env vulkan1.1 -S frag --vn nxnow_video_texel_fsh
+            -DTEXEL_BUFFER_SAMPLING=1 -o "${VIDEO_SPIRV_DIR}/texel_fsh.inc" "${VIDEO_SHADER_DIR}/video_fsh.glsl"
+        COMMAND ${CMAKE_COMMAND} -DOUT=${VIDEO_SPIRV_HEADER} -DDIR=${VIDEO_SPIRV_DIR}
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/switch2_spirv_header.cmake"
+        DEPENDS "${VIDEO_SHADER_DIR}/video_vsh.glsl" "${VIDEO_SHADER_DIR}/video_fsh.glsl"
+            scripts/switch2_spirv_header.cmake
+        VERBATIM)
+    add_custom_target(NxNow_video_spirv DEPENDS "${VIDEO_SPIRV_HEADER}")
+    add_dependencies(${PROJECT_NAME} NxNow_video_spirv)
+    target_include_directories(${PROJECT_NAME} PRIVATE "${VIDEO_SPIRV_DIR}")
+elseif (PLATFORM_SWITCH)
     target_compile_definitions(${PROJECT_NAME} PRIVATE USE_DK_RENDERER BOREALIS_USE_DEKO3D NXNOW_ENABLE_NVDEC)
     find_program(NX_UAM_EXE NAMES uam HINTS "${DEVKITPRO}/tools/bin")
     if (NOT NX_UAM_EXE)
@@ -128,6 +194,7 @@ target_link_libraries(${PROJECT_NAME}
         borealis
         PkgConfig::CURL
         PkgConfig::JANSSON
+        PkgConfig::OPUS
         peer
         -lavformat
         -lavcodec
@@ -142,6 +209,11 @@ set(PROJECT_TITLEID "05004F4E4F575358")
 set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon/nxnow-icon.jpg)
 set(PROJECT_ROMFS_DIR ${CMAKE_BINARY_DIR}/romfs)
 
+# HOME Menu shortcuts are not offered on Switch 2: installing one needs
+# Atmosphère's signature patches. Only the Switch build carries their NROs.
+set(NXNOW_NRO_DEPENDS ${PROJECT_NAME})
+set(NXNOW_ROMFS_PLATFORM)
+if (NOT PLATFORM_SWITCH2)
 add_executable(NXNowShortcut app/shortcut/main.c)
 target_compile_options(NXNowShortcut PRIVATE -Wall -Wextra -Werror)
 
@@ -163,9 +235,22 @@ add_custom_target(NXNowShortcut.nro
         --icon=${PROJECT_ICON}
         --nacp=NXNowShortcut.nacp
 )
+list(APPEND NXNOW_NRO_DEPENDS NXNowShortcut.nro)
+set(NXNOW_ROMFS_PLATFORM
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_ROMFS_DIR}/shortcut
+    COMMAND ${CMAKE_COMMAND} -E copy
+        ${CMAKE_BINARY_DIR}/NXNowShortcut.nro
+        ${PROJECT_ROMFS_DIR}/shortcut/NXNowShortcut.nro
+    COMMAND ${CMAKE_COMMAND} -E copy
+        ${CMAKE_CURRENT_SOURCE_DIR}/tools/nxnow-forwarder-installer/nxnow-forwarder-installer.nro
+        ${PROJECT_ROMFS_DIR}/shortcut/NXNowForwarderInstaller.nro
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_BINARY_DIR}/nxnow-shaders
+        ${PROJECT_ROMFS_DIR}/shaders)
+endif ()
 
 add_custom_target(${PROJECT_NAME}.nro
-    DEPENDS ${PROJECT_NAME} NXNowShortcut.nro
+    DEPENDS ${NXNOW_NRO_DEPENDS}
     COMMAND ${NX_NACPTOOL_EXE}
         --create
         "NxNow"
@@ -178,7 +263,6 @@ add_custom_target(${PROJECT_NAME}.nro
         ${PROJECT_NAME}.nacp
     COMMAND ${CMAKE_COMMAND} -E remove_directory ${PROJECT_ROMFS_DIR}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_ROMFS_DIR}/img
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_ROMFS_DIR}/shortcut
     COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_ROMFS_DIR}/licenses
     COMMAND ${CMAKE_COMMAND} -E copy
         ${CMAKE_CURRENT_SOURCE_DIR}/LICENSE
@@ -192,12 +276,6 @@ add_custom_target(${PROJECT_NAME}.nro
     COMMAND ${CMAKE_COMMAND} -E copy
         ${CMAKE_CURRENT_SOURCE_DIR}/resources/credits.txt
         ${PROJECT_ROMFS_DIR}/credits.txt
-    COMMAND ${CMAKE_COMMAND} -E copy
-        ${CMAKE_BINARY_DIR}/NXNowShortcut.nro
-        ${PROJECT_ROMFS_DIR}/shortcut/NXNowShortcut.nro
-    COMMAND ${CMAKE_COMMAND} -E copy
-        ${CMAKE_CURRENT_SOURCE_DIR}/tools/nxnow-forwarder-installer/nxnow-forwarder-installer.nro
-        ${PROJECT_ROMFS_DIR}/shortcut/NXNowForwarderInstaller.nro
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_CURRENT_SOURCE_DIR}/resources/font
         ${PROJECT_ROMFS_DIR}/font
@@ -216,9 +294,7 @@ add_custom_target(${PROJECT_NAME}.nro
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_CURRENT_SOURCE_DIR}/resources/material
         ${PROJECT_ROMFS_DIR}/material
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_BINARY_DIR}/nxnow-shaders
-        ${PROJECT_ROMFS_DIR}/shaders
+    ${NXNOW_ROMFS_PLATFORM}
     COMMAND ${NX_ELF2NRO_EXE}
         ${PROJECT_NAME}.elf
         ${PROJECT_NAME}.nro

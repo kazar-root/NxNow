@@ -19,6 +19,8 @@ struct StreamSettings
     bool audio_enabled    = true;
     int audio_volume      = 1200;
     int audio_buffer_ms   = 60;
+    // Off by default: the voice is sent only when the player turns it on.
+    bool microphone_enabled = false;
     std::string video_backend = "Auto";
     bool debug_diagnostics = false;
     bool stats_overlay_enabled = false;

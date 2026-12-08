@@ -14,6 +14,10 @@ option(PLATFORM_ANDROID "build for Android" OFF)
 option(PLATFORM_PSV "build for psv" OFF)
 option(PLATFORM_PS4 "build for ps4" OFF)
 option(PLATFORM_SWITCH "build for switch" OFF)
+option(PLATFORM_SWITCH2 "build for Switch 2 with libounce and native Vulkan" OFF)
+if (PLATFORM_SWITCH2)
+    set(PLATFORM_SWITCH ON)
+endif ()
 
 # OpenGL options
 option(USE_EGL "Using EGL instead of native GL." OFF)
@@ -49,6 +53,7 @@ option(CUSTOM_RESOURCES_DIR "Custom resources dir" "")
 
 option(USE_GLFW "using glfw for input and create window" OFF)
 option(USE_SDL2 "using sdl2 for input and create window" OFF)
+option(USE_SDL3 "using sdl3 for input and create window" OFF)
 
 # OpenGL version
 option(USE_GL3 "using OpenGL 3.2+" OFF)

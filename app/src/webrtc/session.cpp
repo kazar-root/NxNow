@@ -89,7 +89,12 @@ WebRtcSession::WebRtcSession(
             AppendInputLog(message);
     });
     peer_connection_set_diagnostics_enabled(settings_.debug_diagnostics ? 1 : 0);
+#if defined(__SWITCH2__)
+    // Switch 2: no NVDEC path, frames are decoded in software and drawn with Vulkan.
+    renderer_ = std::make_unique<VulkanVideoRenderer>(settings_.image_quality_mode);
+#else
     renderer_ = std::make_unique<DKVideoRenderer>(settings_.image_quality_mode);
+#endif
     audio_ = std::make_unique<AudioPipeline>();
     audio_->configure(settings_.audio_volume, settings_.audio_buffer_ms);
 
@@ -113,6 +118,10 @@ WebRtcSession::WebRtcSession(
         decoder_fallback_used_ = decoder_setup_result_ == 0;
     }
 
+#if defined(__SWITCH2__)
+    if (decoder_setup_result_ == 0)
+        video_backend_name_ = "FFmpeg-SW-3T/Vulkan-upload";
+#else
     if (decoder_setup_result_ == 0 && decoder_->uses_hardware_frames())
         video_backend_name_ = "NVDEC-NVTEGRA/Deko3D-zero-copy";
     else if (decoder_setup_result_ == 0)
@@ -121,6 +130,7 @@ WebRtcSession::WebRtcSession(
             : decoder_fallback_used_
             ? "FFmpeg-SW-3T/Deko3D-upload(auto-fallback)"
             : "FFmpeg-SW-3T/Deko3D-upload";
+#endif
     else
         video_backend_name_ = "decoder-setup-failed";
 
@@ -268,6 +278,14 @@ void WebRtcSession::network_loop() {
                         break;
                     }
                 }
+                // At most 12 queued packets (120 ms): MicrophoneCapture bounds its queue.
+                if (microphone_) {
+                    while (microphone_->pop_packet(microphone_packet_)) {
+                        const int sent = peer_connection_send_audio(
+                            pc_, microphone_packet_.data(), microphone_packet_.size());
+                        microphone_->note_sent(sent == 0);
+                    }
+                }
                 if (batch_size > 0) {
                     transport_batches_.fetch_add(1, std::memory_order_relaxed);
                     transport_datagrams_.fetch_add(
@@ -387,6 +405,12 @@ void WebRtcSession::stop() {
 
     if (audio_)
         audio_->stop();
+
+    // The network thread has stopped, so nothing reads microphone_ any more.
+    if (microphone_) {
+        microphone_->stop();
+        microphone_.reset();
+    }
 
     if (decoder_thread_.joinable())
         decoder_thread_.join();

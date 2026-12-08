@@ -65,6 +65,10 @@ void SettingsTab::BuildPreferencesPage()
     controls->addView(MakeOptionRow("Volume", "Adjust stream audio volume.",
         [this] { return std::to_string(draft_settings_.audio_volume / 100) + "x"; },
         [this](brls::View* view) { return CycleAudioVolume(view); }));
+    controls->addView(MakeOptionRow("Microphone",
+        "Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+        [this] { return draft_settings_.microphone_enabled ? "Enabled" : "Disabled"; },
+        [this](brls::View* view) { return ToggleMicrophone(view); }));
     controls->addView(MakeOptionRow("Stream stats overlay",
         "Show FPS, bitrate, latency and battery level. Press Plus + Minus during play to toggle these stats.",
         [this] { return draft_settings_.stats_overlay_enabled ? "Enabled" : "Disabled"; },

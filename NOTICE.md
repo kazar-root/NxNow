@@ -14,3 +14,9 @@ Le NRO combiné est accompagné de GPL-3.0 et des licences des bibliothèques.
 Le code MIT d'origine reste disponible sous sa licence ; ne pas supprimer ses notices.
 Voir `licenses/`, `extern/` et `docs/DEPENDENCIES.md` pour les sources et détails.
 Le raccourci HOME possède ses propres notices sous `tools/nxnow-forwarder-installer/`.
+Le micro est encodé avec libopus (BSD-3-Clause, `licenses/libopus-BSD-3-Clause.txt`),
+dans les deux versions.
+
+La version Switch 2 (`NxNow-Switch2.nro`) utilise libounce, OunceVK, SDL3 et nanovg-vulkan
+à la place de libnx et deko3d ; son rendu vidéo Vulkan est adapté de Moonlight-Switch
+(XITRIX, GPL-3.0). Voir la section « Version Switch 2 » de `docs/DEPENDENCIES.md`.

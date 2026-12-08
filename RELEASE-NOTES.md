@@ -1,54 +1,47 @@
-# NxNow v0.2e — New logo and small visual improvements
+# NxNow v0.2f — Nintendo Switch 2 version and microphone support
 
-A small update with a **new logo for the application**, consistent header branding and a cleaner game-launch layout. All v0.2d keyboard and streaming fixes are included.
+This update brings **a version of NxNow for Nintendo Switch 2** and **microphone support** for voice chat in your games. All v0.2e improvements are included.
 
-## What's changed
+## What's new
 
-- **NxNow V3 app icon** for hbmenu, startup/loading, temporary image placeholders and this GitHub page.
-- The **NxNow Externe cloud logo** in app headers, including game details, sign-in, game launch and stream status, with **NxNow written in white** in the menu, details, launch and stream-status headers.
-- A compact **54 × 54 menu logo**, aligned with the navigation buttons.
-- **Long launch titles use at most two lines.** The font adapts when needed; exceptionally long names end in an ellipsis. Instructions, requested settings and cancellation stay clear.
+- **A Nintendo Switch 2 version.** Download **NxNow-Switch2.nro** for a Switch 2. **NxNow.nro** remains the version for Switch, Switch OLED and Switch Lite.
+- **Microphone support.** Connect a headset with a microphone to the console, then set **Settings › Advanced options › Controls & audio › Microphone** to **Enabled**. Your voice is sent to the game from the next launch. In the game's voice-chat options, choose the default microphone.
+- **The microphone is off by default.** Nothing is captured until you turn it on, and only while a game is streaming. Both versions include it. If the headset is connected after the game starts, NxNow detects it within a few seconds.
 
-## Play, type and tune your stream
+## On Nintendo Switch 2
 
-These existing tools remain available in v0.2e:
-
-- **Type text in games and launcher fields:** focus a chat or text field and press **ZR + R3** to open or close the native Switch virtual keyboard.
-- **Switch input modes:** press **L3 + R3** to switch between gamepad and mouse/keyboard controls.
-- **See live performance:** press **− and + together** to show or hide FPS, bitrate, ping, battery and input mode.
-- **Choose your next stream:** adjust profiles, resolution, FPS, bitrate, codec, server location and controls in Settings or the game's Next stream panel. Changes are saved automatically for the next session.
-- **Eight interface languages:** English, Simplified Chinese, Spanish, Russian, Italian, French, Polish and Ukrainian, with automatic console-language selection. Game language is configured separately and depends on the game's support.
-
-## Screenshots
-
-![The NxNow library and new cloud logo](https://raw.githubusercontent.com/kazar-root/NxNow/v0.2.4/docs/screenshots/v0.2e/library-world-of-warcraft.jpg)
-
-![In-game chat and live performance on Nintendo Switch](https://raw.githubusercontent.com/kazar-root/NxNow/v0.2.4/docs/screenshots/v0.2e/in-game-chat-performance.jpg)
-
-![Choose your interface language](https://raw.githubusercontent.com/kazar-root/NxNow/v0.2.4/docs/screenshots/v0.2e/interface-languages.jpg)
-
-[See all eight new screenshots, settings and the Switch keyboard photo](https://github.com/kazar-root/NxNow/blob/v0.2.4/README.md#screenshots).
-The supplied captures were taken on 0.2.3, before the final v0.2e header-branding adjustments.
+- NxNow needs a Switch 2 homebrew environment that runs Switch 2 NROs in application mode, such as KaiHEN title takeover with the Homebrew Menu.
+- Video is decoded by the console's processor and drawn with Vulkan. The **Quality** profile streams in 1080p at 60 FPS.
+- The interface follows the console's display: 1080p in handheld mode, and the TV output when docked.
+- HOME Menu shortcuts are not available on Switch 2: installing them needs Atmosphère's signature patches.
 
 ## Installation / update
+
+**Switch, Switch OLED and Switch Lite**
 
 1. Download **NxNow.nro** below.
 2. Replace the existing NRO in **sdmc:/switch/NXNow/**, keeping your account data and settings.
 3. Start hbmenu in **application mode** by holding **R** while launching an installed game, then open NxNow.
-4. To refresh an existing HOME shortcut's stored icon, reinstall the shortcut from NxNow Settings.
 
-**Release name: v0.2e. App and hbmenu version: 0.2.4.**
+**Nintendo Switch 2**
+
+1. Download **NxNow-Switch2.nro** below.
+2. Copy it to **sdmc:/switch/NXNow/NxNow.nro**. Keep only one NxNow NRO in that folder.
+3. Start NxNow from the Homebrew Menu and sign in.
+
+**Release name: v0.2f. App and hbmenu version: 0.2.5.**
 
 The matching application source is available from this release's source-code downloads. The FFmpeg source archive and third-party notices are retained for the bundled dependencies.
 
-Thank you for your feedback and screenshots. Have fun!
+Thank you for your feedback. Have fun!
 
 — KazaR-RooT
 
 ## Integrity
 
-SHA-256 (`NxNow.nro`):
+SHA-256:
 
 ```
-72550ab9cd33bcbc46ef14f188d360eb4e2ba4bc5f1e51bf8a6d486a80873b04
+NXNOW_SHA256  NxNow.nro
+NXNOW_SWITCH2_SHA256  NxNow-Switch2.nro
 ```

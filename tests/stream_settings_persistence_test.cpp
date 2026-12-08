@@ -187,6 +187,14 @@ int main()
           "wrong JSON types keep defaults");
 
     settings = nxnow::StreamSettings {};
+    Check(!settings.microphone_enabled, "microphone is off by default");
+    settings.microphone_enabled = true;
+    Check(nxnow::SaveStreamSettings(settings) && nxnow::LoadStreamSettings().microphone_enabled,
+          "microphone setting round trips");
+    Write("", R"({"microphone_enabled":"yes"})");
+    Check(!nxnow::LoadStreamSettings().microphone_enabled, "wrong microphone JSON type keeps it off");
+
+    settings = nxnow::StreamSettings {};
     settings.mouse_speed_percent = 175;
     assert(nxnow::SaveStreamSettings(settings));
     assert(nxnow::LoadStreamSettings().mouse_speed_percent == 175);

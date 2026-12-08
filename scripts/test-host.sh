@@ -31,6 +31,8 @@ for name in app_launch_mode_policy artwork_image_policy atomic_file_replace auth
 done
 
 run_cpp ice_candidate_pair_policy -Iextern/libpeer/src
+run_cpp microphone_sdp app/src/webrtc/microphone_sdp.cpp
+run_cpp microphone_downmix
 run_cpp localization app/src/localization.cpp
 run_cpp launch_settings_policy app/src/localization.cpp app/src/keyboard_layout.cpp
 run_cpp library_favorites app/src/library_favorites.cpp -ljansson

@@ -1,5 +1,6 @@
 #include "webrtc_session.hpp"
 #include "nvst_sdp.hpp"
+#include "microphone_sdp.hpp"
 #include "signaling_diagnostics.hpp"
 #include "stream/RemoteCandidatePolicy.hpp"
 #include "internal.hpp"
@@ -802,7 +803,27 @@ void WebRtcSession::handle_signaling_message(const std::string& msg) {
                         const char* answer_sdp = peer_connection_create_answer(pc_);
                         if (answer_sdp) {
                             AppendSdpSummary("LIBPEER RAW ANSWER SDP", answer_sdp);
-                            const std::string adapted_answer_sdp = AdaptAnswerSdpToOffer(answer_sdp, offer_sdp, settings_);
+                            std::string adapted_answer_sdp = AdaptAnswerSdpToOffer(answer_sdp, offer_sdp, settings_);
+                            if (settings_.microphone_enabled) {
+                                AppendStreamLog("MIC offer_media " + nxnow::webrtc::DescribeOfferMedia(offer_sdp));
+                                const nxnow::webrtc::MicrophoneOffer microphone =
+                                    nxnow::webrtc::FindMicrophoneOffer(offer_sdp);
+                                if (microphone.usable) {
+                                    adapted_answer_sdp = nxnow::webrtc::AddMicrophoneToAnswer(
+                                        adapted_answer_sdp, offer_sdp, microphone);
+                                    AppendStreamLog("MIC negotiated mid=" + microphone.mid + " " +
+                                                    microphone.rtpmap +
+                                                    (microphone.fmtp.empty() ? "" : " " + microphone.fmtp));
+                                    if (!microphone_) {
+                                        microphone_ = std::make_unique<MicrophoneCapture>(
+                                            [](const std::string& line) { AppendStreamLog(line); });
+                                        microphone_->start();
+                                    }
+                                } else {
+                                    AppendStreamLog("MIC not_offered reason=" + microphone.reason +
+                                                    (microphone.mid.empty() ? "" : " mid=" + microphone.mid));
+                                }
+                            }
                             const std::string nvst_sdp = nxnow::webrtc::BuildNvstSdp(
                                 adapted_answer_sdp, settings_, ri_caps);
                             AppendSdpSummary("ADAPTED ANSWER SDP", adapted_answer_sdp);

@@ -23,6 +23,9 @@ const Dictionary& DictionaryFor(const std::string& code)
     static const Dictionary empty;
     static const std::unordered_map<std::string, Dictionary> dictionaries = {
         {"ru", {
+            {"Microphone", "Микрофон"},
+            {"Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+             "Передавайте голос в игру через USB-гарнитуру или гарнитуру, подключённую к консоли. Применяется при следующем запуске игры."},
             {"Console language", "Язык консоли"},
             {"More games", "Другие игры"},
             {"Loading...", "Загрузка…"},
@@ -95,6 +98,9 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"SAVED NVIDIA ACCOUNT", "СОХРАНЕННЫЙ АККАУНТ NVIDIA"}
         }},
         {"uk", {
+            {"Microphone", "Мікрофон"},
+            {"Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+             "Передавайте голос у гру через USB-гарнітуру або гарнітуру, підключену до консолі. Застосовується під час наступного запуску гри."},
             {"Console language", "Мова консолі"},
             {"More games", "Інші ігри"},
             {"Loading...", "Завантаження…"},
@@ -132,6 +138,9 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Enter email and password", "Ввести пошту та пароль"}, {"Login failed", "Помилка входу"}
         }},
         {"es", {
+            {"Microphone", "Micrófono"},
+            {"Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+             "Envía tu voz al juego con unos auriculares USB o conectados a la consola. Se aplica al próximo inicio de un juego."},
             {"Console language", "Automático (consola)"},
             {"More games", "Más juegos"},
             {"Loading...", "Cargando…"},
@@ -163,6 +172,9 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Enter email and password", "Introducir correo y contraseña"}, {"Login failed", "Error de inicio de sesión"}
         }},
         {"it", {
+            {"Microphone", "Microfono"},
+            {"Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+             "Invia la tua voce al gioco con cuffie USB o collegate alla console. Si applica al prossimo avvio di un gioco."},
             {"Console language", "Automatico (console)"},
             {"More games", "Altri giochi"},
             {"Loading...", "Caricamento…"},
@@ -190,6 +202,9 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Welcome back", "Bentornato"}, {"Login failed", "Accesso non riuscito"}
         }},
         {"fr", {
+            {"Microphone", "Micro"},
+            {"Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+             "Envoyez votre voix au jeu avec un casque USB ou un casque branché sur la console. Appliqué au prochain lancement de jeu."},
             {"Checking GitHub for updates...", "Recherche de mises à jour sur GitHub…"},
             {"NxNow is up to date.", "NxNow est à jour."},
             {"A new NxNow version is available.", "Une nouvelle version de NxNow est disponible."},
@@ -729,6 +744,9 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Welcome back", "Bon retour"}, {"Login failed", "Échec de la connexion"}
         }},
         {"pl", {
+            {"Microphone", "Mikrofon"},
+            {"Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+             "Przesyłaj swój głos do gry przez zestaw słuchawkowy USB lub podłączony do konsoli. Zmiana obowiązuje od następnego uruchomienia gry."},
             {"Console language", "Język konsoli"},
             {"More games", "Więcej gier"},
             {"Loading...", "Ładowanie…"},
@@ -756,6 +774,9 @@ const Dictionary& DictionaryFor(const std::string& code)
             {"Welcome back", "Witaj ponownie"}, {"Login failed", "Logowanie nie powiodło się"}
         }},
         {"zh-CN", {
+            {"Microphone", "麦克风"},
+            {"Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
+             "通过 USB 耳机或连接到主机的耳机向游戏发送语音。下次启动游戏时生效。"},
             {"Console language", "跟随主机语言"},
             {"More games", "更多游戏"},
             {"Loading...", "正在加载…"},

@@ -62,7 +62,8 @@ run_cpp webrtc_signaling -DFMT_HEADER_ONLY -Iextern/libpeer/src \
     -isystem extern/borealis/library/lib/extern/fmt/include \
     -Iextern/libpeer/third_party/mbedtls/include "${sections[@]}" \
     app/src/webrtc/signaling.cpp app/src/webrtc/negotiation.cpp app/src/webrtc/input.cpp \
-    app/src/webrtc/nvst_sdp.cpp app/src/WebSocketClient.cpp app/src/signaling_client.cpp \
+    app/src/webrtc/nvst_sdp.cpp app/src/webrtc/microphone_sdp.cpp tests/stream_stubs/microphone_capture_stub.cpp \
+    app/src/WebSocketClient.cpp app/src/signaling_client.cpp \
     app/src/http_client.cpp "${crypto[@]}" -ljansson
 for scenario in url rejected closed initial-transient terminal retry-limit deadline post-offer; do
     "$out/webrtc_signaling" "$scenario"
@@ -72,7 +73,7 @@ run_cpp signaling_diagnostics -ljansson
 run_cpp webrtc_input_handshake -Iextern/libpeer/src \
     -Iextern/libpeer/third_party/mbedtls/include \
     -Iextern/borealis/library/include/borealis/extern/nanovg "${sections[@]}" \
-    app/src/webrtc/input.cpp -ljansson
+    app/src/webrtc/input.cpp tests/stream_stubs/microphone_capture_stub.cpp -ljansson
 run_cpp av_frame_queue -Itests/stream_stubs app/src/stream/ffmpeg/AVFrameHolder.cpp -lavcodec -lavutil
 bash tests/run_webrtc_decode_output_accounting_test.sh
 printf 'PASS webrtc_decode_output_accounting\n'
