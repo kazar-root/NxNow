@@ -12,6 +12,9 @@
 
 #include <cerrno>
 #include <cstring>
+#if defined(__ANDROID__)
+#include <jni.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -220,6 +223,28 @@ void SetAvoidNotch(bool avoid)
 
 namespace nxnow::mobile
 {
+void SetStreamWifiLock(bool held)
+{
+#if defined(__ANDROID__)
+    // NxNowActivity.setStreamWifiLock (app/android/java).
+    auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (!env || !activity)
+        return;
+    jclass type = env->GetObjectClass(activity);
+    const jmethodID method = type ? env->GetStaticMethodID(type, "setStreamWifiLock", "(Z)V") : nullptr;
+    if (method)
+        env->CallStaticVoidMethod(type, method, held ? JNI_TRUE : JNI_FALSE);
+    if (env->ExceptionCheck())
+        env->ExceptionClear();
+    if (type)
+        env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+#else
+    (void)held;
+#endif
+}
+
 bool DecodesInHardware(video::VideoCodec codec)
 {
 #if defined(PLATFORM_IOS)

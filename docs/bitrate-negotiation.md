@@ -26,18 +26,27 @@ The settings save notification already says changes apply to the next stream.
 | NVST answer | `webrtc/nvst_sdp.cpp`, `BuildNvstSdp` | `vqos.bw.maximumBitrateKbps` |
 | Subsequent offers | `webrtc/negotiation.cpp`, `handle_signaling_message` | Rebuilds both answers from the same session snapshot |
 
-NVST uses a 4000 kbps minimum and starts at `max(4000, maximum / 4)`. For the
-menu choices, startup rates are 4000, 4000, 4000, 5000, and 6250 kbps. Motion
-quality changes FEC and packet pacing, not these bitrate values. Hand-edited
-values below 4000 are outside the menu range: NVST floors them to 4000 while
-CloudMatch and standard SDP retain the saved value.
+Since v0.2h (0.2.7), on every platform, NVST uses a `min(maximum, 5000)` kbps
+minimum and starts at `max(minimum, maximum / 4)`. For the menu choices,
+startup rates are 5000, 5000, 5000, 5000, and 6250 kbps. Motion quality changes
+FEC, not these bitrate values. Hand-edited values below 4000 are outside the
+menu range: NVST floors the maximum to 4000 while CloudMatch and standard SDP
+retain the saved value.
+
+v0.2h also asks for paced packets (`packetPacing.*`), the server's bandwidth
+estimate with peak, server-peak and GRC maxima at the saved cap, adaptive
+quantization, and no HDR or out-of-focus frame-rate change. These lines were
+removed by #30 below when libpeer sent no congestion feedback; NxNow has since
+sent transport-wide congestion-control (TWCC) feedback and RTCP receiver
+reports, which the server's estimate uses. `tests/nvst_sdp_test.cpp` checks
+them.
 
 Commit `dce9743` (#30) already added the CloudMatch streaming features and
 aligned NVST startup/minimum rates and attributes with the web client. In
 particular, it removed the extra peak, bandwidth-estimation, and GRC bitrate
 attributes. This audit does not undo that fix or raise the minimum to force a
-constant rate. The answer advertises NACK/PLI only, not REMB or transport-wide
-congestion-control feedback that libpeer does not implement.
+constant rate. At that time the answer advertised NACK/PLI only, not REMB or
+transport-wide congestion-control feedback.
 
 ## Reference comparison
 

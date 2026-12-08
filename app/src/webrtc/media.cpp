@@ -2,6 +2,7 @@
 #include "stream/audio/AudioRtpUtils.hpp"
 #include "stream/DecodeQueuePolicy.hpp"
 #include "stream_mode_policy.hpp"
+#include "stream_thread_priority.hpp"
 #include "stream/ffmpeg/AVFrameHolder.hpp"
 #include "h264_access_unit.hpp"
 #include "internal.hpp"
@@ -24,6 +25,9 @@ void WebRtcSession::start_decoder_worker() {
 }
 
 void WebRtcSession::decoder_loop() {
+#if defined(NXNOW_MOBILE)
+    nxnow::RaiseStreamThreadPriority(nxnow::StreamThread::Video);
+#endif
     for (;;) {
         DecodeUnit unit;
         bool reset_decoder = false;
@@ -55,12 +59,34 @@ void WebRtcSession::decoder_loop() {
         if (reset_decoder && decoder_ && !decoder_->uses_hardware_frames())
             decoder_->reset_stream();
 
-        const uint64_t frames_before = decoder_ ? decoder_->decoded_frame_count() : 0;
-        const int decode_result = decoder_
+        int decode_result = decoder_
             ? decoder_->submit_decode_unit(unit.data.data(), static_cast<int>(unit.data.size()), unit.rtp_timestamp)
             : -1;
-        const int decoded_frames = decoder_
-            ? static_cast<int>(decoder_->decoded_frame_count() - frames_before) : 0;
+        // Counted from the last look, not from this access unit: MediaCodec
+        // hands pictures out on its own thread, between two access units.
+        const uint64_t frames_now = decoder_ ? decoder_->decoded_frame_count() : 0;
+        if (frames_now < decoder_frames_seen_)
+            decoder_frames_seen_ = 0;
+        int decoded_frames = static_cast<int>(frames_now - decoder_frames_seen_);
+        decoder_frames_seen_ = frames_now;
+#if defined(__ANDROID__)
+        // Safety net: a video chip that shows nothing 4 seconds after the
+        // first keyframe hands over to software decoding for this session.
+        if (android_hw_active_.load(std::memory_order_acquire)) {
+            mediacodec_idr_seen_ = mediacodec_idr_seen_ || unit.idr;
+            if (mediacodec_idr_seen_ && ++mediacodec_units_ >= 240 &&
+                (frames_now == 0 || presented_frames_.load(std::memory_order_relaxed) == 0)) {
+                AppendStreamLog("VIDEO mediacodec_fallback decoded=" + std::to_string(frames_now) +
+                                " presented=" + std::to_string(presented_frames_.load()));
+                android_hw_active_.store(false, std::memory_order_release);
+                mediacodec_fallback_used_.store(true, std::memory_order_relaxed);
+                decoder_setup_result_ = setup_video_decoder(nxnow::video::VideoCodec::H264, true);
+                decoder_frames_seen_ = 0;
+                decoded_frames = 0;
+                decode_result = -1; // a fresh keyframe for the new decoder
+            }
+        }
+#endif
         const uint64_t decode_us = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - decode_started_at).count());
@@ -230,6 +256,30 @@ void WebRtcSession::draw(NVGcontext* vg, int width, int height, AVFrame* frame, 
     }
 }
 
+
+#if defined(__ANDROID__)
+bool WebRtcSession::draw_android_video() {
+    if (!android_surface_ || !android_hw_active_.load(std::memory_order_acquire))
+        return false;
+    const auto render_started_at = std::chrono::steady_clock::now();
+    bool new_picture = false;
+    int picture_width = 0;
+    int picture_height = 0;
+    if (!android_surface_->Draw(new_picture, picture_width, picture_height))
+        return false;
+    rendered_video_width_.store(picture_width, std::memory_order_relaxed);
+    rendered_video_height_.store(picture_height, std::memory_order_relaxed);
+    const uint64_t render_us = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - render_started_at).count());
+    render_us_total_.fetch_add(render_us, std::memory_order_relaxed);
+    RecordLatency(render_latency_buckets_, render_us);
+    AtomicMax(render_us_max_, render_us);
+    if (new_picture)
+        presented_frames_.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+#endif
 
 void WebRtcSession::maybe_request_startup_keyframe_retry() {
     if (!pc_ || !peer_completed_seen_ || frames_decoded_.load() > 0)

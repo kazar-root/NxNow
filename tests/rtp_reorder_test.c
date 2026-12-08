@@ -127,8 +127,14 @@ int main(void) {
   rtp_decoder_cleanup(&decoder);
   // The gap hold follows the NACK round trip, within the floor and the cap.
   assert(rtp_adaptive_reorder_hold_ms(8, 0) == 8);
+#if defined(PEER_VIDEO_NACK_TRACKER)
+  // Phones and TVs: room for one repeated request (2.5 round trips + 8 ms).
+  assert(rtp_adaptive_reorder_hold_ms(8, 2) == 13);
+  assert(rtp_adaptive_reorder_hold_ms(8, 12) == 38);
+#else
   assert(rtp_adaptive_reorder_hold_ms(8, 2) == 9);
   assert(rtp_adaptive_reorder_hold_ms(8, 12) == 24);
+#endif
   assert(rtp_adaptive_reorder_hold_ms(30, 8) == 30);
   assert(rtp_adaptive_reorder_hold_ms(8, 200) == RTP_REORDER_MAX_HOLD_MS);
   assert(rtp_adaptive_reorder_hold_ms(0, 0) == 8);

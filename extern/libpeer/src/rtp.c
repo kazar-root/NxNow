@@ -1142,7 +1142,12 @@ void rtp_decoder_poll(RtpDecoder* rtp_decoder) {
 uint32_t rtp_adaptive_reorder_hold_ms(uint32_t floor_ms, uint32_t rtt_ms) {
   uint32_t hold_ms = floor_ms > 0 ? floor_ms : 8;
   if (rtt_ms > 0) {
+#if defined(PEER_VIDEO_NACK_TRACKER)
+    // Room for one repeated request: two round trips and a margin.
+    const uint32_t retransmit_ms = 2 * rtt_ms + rtt_ms / 2 + 8;
+#else
     const uint32_t retransmit_ms = rtt_ms + rtt_ms / 2 + 6;
+#endif
     if (retransmit_ms > hold_ms)
       hold_ms = retransmit_ms;
   }

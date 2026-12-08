@@ -35,6 +35,11 @@ int udp_socket_open(UdpSocket* udp_socket, int family, int port) {
   // Ask for a large receive buffer; some stacks (Switch) refuse big values,
   // so step down instead of keeping the tiny default.
   static const int receive_buffer_sizes[] = {
+#if defined(PEER_LARGE_UDP_RECEIVE_BUFFER)
+      // A picture's burst must fit while the reader is late. Systems that
+      // refuse a size (the Switch) step down to the next one.
+      8 * 1024 * 1024, 4 * 1024 * 1024,
+#endif
       2 * 1024 * 1024, 1024 * 1024, 512 * 1024, 256 * 1024, 128 * 1024};
   int receive_buffer = 0;
   size_t size_index;

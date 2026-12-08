@@ -70,6 +70,16 @@ target_include_directories(peer
 target_compile_definitions(peer PRIVATE
     CONFIG_USE_USRSCTP=1
     CONFIG_AUDIO_DURATION=10
+    # Lost video packets: the GeForce NOW clients' request policy and wait.
+    PEER_VIDEO_NACK_TRACKER=1
+    RTP_REORDER_MAX_HOLD_MS=52
+    # Room for a picture plus a retransmission at high bitrates, and an
+    # SRTP replay window as deep, so retransmitted packets are accepted.
+    RTP_REORDER_WINDOW=1024
+    RTP_REORDER_MAX_HOLD_PACKETS=768
+    PEER_SRTP_REPLAY_WINDOW=2048
+    # Up to 8 MiB of socket buffer, as the systems allow.
+    PEER_LARGE_UDP_RECEIVE_BUFFER=1
     HTTP_DO_NOT_USE_CUSTOM_CONFIG
     MQTT_DO_NOT_USE_CUSTOM_CONFIG)
 target_compile_options(peer PRIVATE -Wno-unused-parameter -Wno-sign-compare)
@@ -151,9 +161,10 @@ if (PLATFORM_IOS)
         "-framework VideoToolbox"
         "-framework CoreMedia"
         "-framework CoreVideo"
-        "-framework CoreFoundation")
+        "-framework CoreFoundation"
+        "-framework OpenGLES")
 elseif (PLATFORM_ANDROID)
-    target_link_libraries(NxNow PRIVATE android log GLESv3 EGL m)
+    target_link_libraries(NxNow PRIVATE android log GLESv3 EGL mediandk dl m)
     # Unused code out; SDL_main and Borealis's JNI_OnLoad stay exported.
     target_link_options(NxNow PRIVATE -Wl,--gc-sections -Wl,--no-undefined)
 endif ()

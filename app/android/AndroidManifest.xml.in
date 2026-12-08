@@ -28,6 +28,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Controller rumble. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- During a game: Wi-Fi without power saving or background scans. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"

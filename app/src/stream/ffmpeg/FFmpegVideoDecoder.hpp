@@ -1,7 +1,12 @@
 #pragma once
 #include "IFFmpegVideoDecoder.hpp"
 #include "AVFrameHolder.hpp"
+#include <memory>
 #include <string>
+
+#if defined(__ANDROID__)
+namespace nxnow::android { class MediaCodecDecoder; }
+#endif
 
 class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
   public:
@@ -16,11 +21,20 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     int capabilities() const override;
     VideoDecodeStats* video_decode_stats() override;
     bool uses_hardware_frames() const override { return m_uses_hardware_frames; }
-    uint64_t decoded_frame_count() const { return m_frames_out; }
+    uint64_t decoded_frame_count() const;
     // iPhone and iPad: VideoToolbox was asked for, and whether the last
     // picture really came out of it (FFmpeg falls back to software alone).
     bool uses_videotoolbox() const { return m_videotoolbox; }
-    const char* last_frame_source() const { return m_last_frame_hardware ? "videotoolbox" : "software"; }
+    const char* last_frame_source() const
+    {
+        return m_last_frame_shared ? "videotoolbox-shared" : m_last_frame_hardware ? "videotoolbox" : "software";
+    }
+#if defined(__ANDROID__)
+    // Android: where MediaCodec draws its pictures (set before setup).
+    void set_android_window(void* window) { m_android_window = window; }
+    bool uses_mediacodec() const { return m_mediacodec != nullptr; }
+    std::string mediacodec_name() const;
+#endif
 
   private:
     std::string image_quality_mode_;
@@ -50,4 +64,9 @@ class FFmpegVideoDecoder : public IFFmpegVideoDecoder {
     bool m_uses_hardware_frames = false;
     bool m_videotoolbox = false;
     bool m_last_frame_hardware = false;
+    bool m_last_frame_shared = false;
+#if defined(__ANDROID__)
+    void* m_android_window = nullptr;
+    std::unique_ptr<nxnow::android::MediaCodecDecoder> m_mediacodec;
+#endif
 };

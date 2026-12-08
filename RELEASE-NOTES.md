@@ -1,51 +1,71 @@
-# NxNow v0.2g — Android, Google TV and a smoother iPhone & iPad
+# NxNow v0.2h — Smoother streaming on every device
 
-This update brings NxNow to **Android phones, tablets and Google TV**, and makes the **iPhone and iPad** version much smoother. **Nothing changes on Switch and Switch 2**: their v0.2f files are included unchanged, so you can keep the version you have.
+**v0.2g and earlier versions have stream anomalies.** When a video packet was lost, NxNow never got it back: the picture froze or broke up until the next full image. On Google TV and Android, the processor also decoded the video, far too slowly for most TVs. v0.2h fixes both, on **Switch, Switch 2, iPhone, iPad, Android and Google TV**. **Please update every device.**
 
 ## What's new
 
-- **NxNow on Android and Google TV.** One file, **NxNow-Android.apk**, for Android phones, tablets, Google TV and Android TV (Android 7.0 or later). The on-screen controller is the same as on iPhone and iPad. This is the first Android version: tell us how it runs on your device!
-- **On a TV**, NxNow appears on the home screen with its banner. The remote moves through the menus and **Back** goes back. Play with a Bluetooth controller, as on Switch. **ZR + R3** opens the TV's keyboard to type in a game.
-- **Smoother video on iPhone and iPad.** The device's video chip now decodes the stream, instead of the processor.
-- **Choose your video codec on iPhone and iPad.** **Settings › Video codec**: **AV1** (default), **H.265** or **H.264**. AV1 gives the best picture for the same bitrate. It needs an iPhone 15 Pro or later, or an iPad with an M3 chip or newer. Other devices switch to H.265 by themselves, and H.264 is the last resort.
-- **No more frozen picture on sign-in pages.** After a lost packet, the EA app or Battle.net window comes back within a second instead of staying frozen.
-- **Clean sound on iPhone and iPad.** No more silence or clicks every few seconds. Lost video packets are now sent again by the server. The microphone's voice packets, which were malformed on iPhone and iPad, are fixed too.
-- **A normal volume on phones and tablets.** The volume is now a percentage, **100 %** by default (50 % to 150 % in **Settings › Advanced options**). It is reset once to 100 % with this update.
-- **Clean picture edges.** When the picture does not fill the screen, the sides stay black. Stretched pixels no longer appear on the left and right.
-- **Mouse mode by default without a controller.** On a phone or tablet with no controller connected, a game starts in **Mouse** mode, ready for launcher sign-in. Connect a controller and it takes over.
-- **View and Menu are now two separate buttons** on the on-screen controller. You can move, resize or hide each one on its own. If you had already moved them, each keeps its place.
-- **A quick tap on View now reaches the game**, for example to open Diablo's map. Short taps on View and Menu used to be lost.
-- **No more "Create Switch shortcut" button on iPhone, iPad, Android and TV.** It adds an icon to the Switch HOME menu, so it now appears only on Switch.
+**On every device**
+
+- **Lost packets come back.** When a video packet is lost, the server sends it again on a separate repair stream. Previous versions did not read that stream, so every lost packet cost a frozen picture until the next full image. NxNow now puts these packets back in place.
+- **Fewer lost packets, especially on Wi-Fi.** The server now spreads each picture's packets over time instead of sending them in one burst, and the stream starts at a moderate bitrate, then climbs as far as your connection allows. NxNow asks again for missing packets the way the official apps do, and leaves more room for them to come back.
+- **Sharper picture in busy scenes.** The server is asked to spend its bits where they are most visible.
+
+**On Google TV and Android**
+
+- **Hardware video decoding.** The TV's or phone's video chip now decodes the stream and shows each picture directly, without copies. If a chip cannot show the picture, NxNow switches back to the processor by itself.
+- **Steadier Wi-Fi.** During a game, NxNow asks Android to keep Wi-Fi at full speed, without power saving or background scans. On many TVs these cause bursts of lost packets.
+- **Faster recovery after a lost picture.** The video chip is no longer reset after each lost picture.
+- **No battery level on a TV.** The stats overlay shows it only on devices that have a battery.
+
+**On iPhone and iPad**
+
+- **Lighter video.** Decoded pictures now go straight to the screen instead of being copied through memory: less work for the device and a little less delay.
+
+**On phones, tablets and TVs**
+
+- **Quit a game with the controller.** Hold **View + Menu** (**Select + Start** on other controllers) for **4 seconds** to end the GeForce NOW session.
+- **Your microphone on a TV, phone or tablet.** With **Settings › Advanced options › Controls & audio › Microphone** on, a headset or USB microphone plugged into the device is used for voice chat, even if you plug it in during the game. If you refuse the microphone permission, NxNow stops asking until the next launch.
+- **No more Switch names.** The setting is now **Swap A/B and X/Y**, and help screens and overlays name the buttons of your controller (**View**, **Menu**, **RT**…).
+
+A wired connection (Ethernet) remains the best choice on a TV or a docked Switch: on Wi-Fi, the quality of your network still decides how many packets are lost.
 
 ## Installation / update
 
-**Android phones and tablets (Android 7.0 or later)**
+**Switch, Switch OLED and Switch Lite**
 
-1. Download **NxNow-Android.apk** below on your phone or tablet.
-2. Open it, allow your browser or file app to install apps when Android asks, then tap **Install**. If Play Protect warns you, choose **Install anyway**.
-3. Open NxNow and sign in to NVIDIA.
+1. Download **NxNow.nro** below.
+2. Replace the existing NRO in **sdmc:/switch/NXNow/**, keeping your account data and settings.
+3. Start hbmenu in **application mode** by holding **R** while launching an installed game, then open NxNow.
+
+**Nintendo Switch 2**
+
+1. Download **NxNow-Switch2.nro** below.
+2. Copy it to **sdmc:/switch/NXNow/NxNow.nro**, replacing the old file. Keep only one NxNow NRO in that folder.
+3. Start NxNow from the Homebrew Menu. Your account and settings are kept.
 
 **Google TV and Android TV**
 
 1. Copy **NxNow-Android.apk** to the TV, for example with a USB drive and a file manager, or with an app such as *Send Files to TV* or *Downloader*.
 2. Open it and allow that app to install unknown apps when asked.
-3. Start NxNow from the home screen, connect a Bluetooth controller, and sign in.
+3. Start NxNow from the home screen. It installs over v0.2g and keeps your account and settings.
 
-The same file holds the 64-bit and the 32-bit version: Android installs the right one. Future updates install over this one and keep your account and settings.
+**Android phones and tablets (Android 7.0 or later)**
+
+1. Download **NxNow-Android.apk** below on your phone or tablet.
+2. Open it, allow your browser or file app to install apps when Android asks, then tap **Install**. If Play Protect warns you, choose **Install anyway**.
+3. Your account and settings are kept when you install over v0.2g.
+
+The same file holds the 64-bit and the 32-bit version: Android installs the right one.
 
 **iPhone and iPad (iOS 15 or later)**
 
 1. Download **NxNow-iOS.ipa** below.
 2. Install it with **AltStore** or **Sideloadly**, which sign it with your own Apple ID. With a free Apple ID, refresh it every 7 days.
-3. Your account and settings are kept when you install over v0.2f.
+3. Your account and settings are kept when you install over v0.2g.
 
-**Switch, Switch OLED, Switch Lite and Switch 2**
+**Release name: v0.2h. The application identifies this release as 0.2.7 on every device.**
 
-Nothing new for Switch in this release: **NxNow.nro** and **NxNow-Switch2.nro** are the v0.2f files, unchanged. If you already have v0.2f, keep it. NxNow on Switch will announce v0.2.6 as a new version; you can ignore it.
-
-**Release name: v0.2g. iPhone, iPad and Android version: 0.2.6. NxNow.nro and NxNow-Switch2.nro: 0.2.5 (v0.2f).**
-
-The matching application source is available from this release's source-code downloads (tag v0.2.6). The Switch NROs come from tag v0.2.5, and their FFmpeg source archive is attached below. The FFmpeg sources of the iPhone, iPad and Android versions are in the source code (`third_party/mobile/`). The iPhone, iPad and Android versions include the touch controller of LunaONE and are distributed under GPL-3.0 (see NOTICE.md).
+The matching application source is available from this release's source-code downloads (tag v0.2.7). The FFmpeg source archive of the Switch NROs is attached below; the FFmpeg sources of the iPhone, iPad and Android versions are in the source code (`third_party/mobile/`). The iPhone, iPad and Android versions include the touch controller of LunaONE and are distributed under GPL-3.0 (see NOTICE.md).
 
 Thank you for your feedback. Have fun!
 
@@ -56,8 +76,8 @@ Thank you for your feedback. Have fun!
 SHA-256:
 
 ```
-79ef29b666e413c6a37cdfa552c5a3e20eff3aeeae5301736682654654753486  NxNow-iOS.ipa
-5851d495fae68ed0c8faf751a20659c757686754f887c2b73944cdc867084da5  NxNow-Android.apk
-5de81eb55bf30fc74e79a582ff9311622e887aec01e76f26102defbde26b1855  NxNow.nro
-7a244f6929064489e288241ca0bd03992bb82a0dc282afb8bf21048d935458b4  NxNow-Switch2.nro
+ed9064f734f06f7bdd0543d9af35cc2cf1a59f98fe1b75353a700e6163005b72  NxNow-iOS.ipa
+02f4c919a439cf8ae9681a2dae0c1155e8400ce7af4dec6c23fb26bdc7fd6751  NxNow-Android.apk
+17d349b781d6372992042ec639a4dc2d3e64788e5280706da28f9b12b0408e58  NxNow.nro
+f6c86d929e5adc3253cceca21dca56cc23d0fe852e6d7672be389584e9dddc9d  NxNow-Switch2.nro
 ```

@@ -72,10 +72,18 @@ void SettingsTab::BuildStreamPage()
 void SettingsTab::BuildPreferencesPage()
 {
     auto* controls = MakeSection("Controls & audio");
+#if defined(NXNOW_MOBILE)
+    // "Switch" keeps each letter on its button; "Xbox" swaps A/B and X/Y.
+    controls->addView(MakeOptionRow("Swap A/B and X/Y",
+        "Swaps the A and B buttons, and X and Y, of a controller in hand. The touch controller keeps its letters.",
+        [this] { return draft_settings_.controller_layout == "Xbox" ? "Enabled" : "Disabled"; },
+        [this](brls::View* view) { return ToggleControllerLayout(view); }));
+#else
     controls->addView(MakeOptionRow("Button mapping",
         "Current mapping uses Xbox positions (A/B and X/Y swapped). Switch mapping matches the letters: A=A, B=B, X=X, Y=Y. L=LB, R=RB, ZL=LT, ZR=RT in both modes.",
         [this] { return draft_settings_.controller_layout == "Switch" ? "Switch mapping" : "Xbox mapping"; },
         [this](brls::View* view) { return ToggleControllerLayout(view); }));
+#endif
     controls->addView(MakeOptionRow("Mouse speed",
         "Adjust left-stick mouse speed. L3 + R3 switches between mouse and gamepad in every game.",
         [this] { return std::to_string(draft_settings_.mouse_speed_percent) + " %"; },
@@ -92,14 +100,18 @@ void SettingsTab::BuildPreferencesPage()
         [this](brls::View* view) { return CycleAudioVolume(view); }));
     controls->addView(MakeOptionRow("Microphone",
 #if defined(NXNOW_MOBILE)
-        "Send your voice to the game with the microphone of your phone or tablet, or a headset. Applied to the next game launch.",
+        "Send your voice to the game with the microphone of your phone or tablet, or a headset or microphone plugged in (USB or Bluetooth), on a TV too. Plugged in during a game, it is picked up within a few seconds. Applied to the next game launch.",
 #else
         "Send your voice to the game with a USB headset or a headset plugged into the console. Applied to the next game launch.",
 #endif
         [this] { return draft_settings_.microphone_enabled ? "Enabled" : "Disabled"; },
         [this](brls::View* view) { return ToggleMicrophone(view); }));
     controls->addView(MakeOptionRow("Stream stats overlay",
+#if defined(NXNOW_MOBILE)
+        "Show FPS, bitrate, latency and battery level. Press View + Menu during play to toggle these stats.",
+#else
         "Show FPS, bitrate, latency and battery level. Press Plus + Minus during play to toggle these stats.",
+#endif
         [this] { return draft_settings_.stats_overlay_enabled ? "Enabled" : "Disabled"; },
         [this](brls::View* view) { return ToggleStatsOverlay(view); }));
     controls->addView(MakeOptionRow("Diagnostics",
@@ -159,11 +171,11 @@ void SettingsTab::BuildTouchSections()
 
     auto* keyboard = MakeSection("Virtual keyboard");
     keyboard->addView(MakeOptionRow("Virtual keyboard",
-        "The keyboard of your phone or tablet, to type in games. The ABC button of the touch controller opens it, and so does ZR + R3.",
+        "The keyboard of your phone or tablet, to type in games. The ABC button of the touch controller opens it, and so does RT + R3.",
         [this] { return draft_settings_.virtual_keyboard ? "Enabled" : "Disabled"; },
         [this](brls::View*) { return ToggleOption(&StreamSettings::virtual_keyboard); }));
     keyboard->addView(MakeOptionRow("Keyboard button",
-        "The ABC button beside the controller button. Hidden, ZR + R3 still opens the keyboard.",
+        "The ABC button beside the controller button. Hidden, RT + R3 still opens the keyboard.",
         [this] { return draft_settings_.keyboard_button ? "Shown" : "Hidden"; },
         [this](brls::View*) { return ToggleOption(&StreamSettings::keyboard_button); }));
     keyboard->addView(MakeOptionRow("Keyboard button opacity",

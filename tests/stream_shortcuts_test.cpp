@@ -94,4 +94,28 @@ int main()
     assert(!chord.Update(true, true, false, false, false, 210).toggle_stats);
     assert(!chord.Update(false, false, false, false, true, 220).toggle_stats);
     assert(!chord.Update(false, false, false, false, true, 230).capture);
+
+    // Phones and TVs: View and Menu held 4 seconds end the session once,
+    // without toggling the statistics on release; a shorter hold does not.
+    StreamShortcutChord held;
+    held.SetExitHoldMs(4000);
+    int exits = 0;
+    int toggles = 0;
+    for (std::int64_t now = 0; now <= 3900; now += 100) {
+        const auto decision = held.Update(true, true, false, false, true, now);
+        exits += decision.exit_stream;
+        toggles += decision.toggle_stats;
+    }
+    assert(exits == 0);
+    for (std::int64_t now = 4000; now <= 5000; now += 100)
+        exits += held.Update(true, true, false, false, true, now).exit_stream;
+    assert(exits == 1);
+    toggles += held.Update(false, false, false, false, true, 5100).toggle_stats;
+    assert(toggles == 0);
+    // Released at 2 seconds: the statistics toggle as before, no exit.
+    StreamShortcutChord short_hold;
+    short_hold.SetExitHoldMs(4000);
+    for (std::int64_t now = 0; now <= 2000; now += 100)
+        assert(!short_hold.Update(true, true, false, false, true, now).exit_stream);
+    assert(short_hold.Update(false, false, false, false, true, 2100).toggle_stats);
 }

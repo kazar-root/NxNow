@@ -24,6 +24,7 @@ const char* peer_connection_create_answer(PeerConnection*) { ++answers_created; 
 int peer_connection_add_ice_candidate(PeerConnection*, char*) { return 0; }
 PeerConnectionState peer_connection_get_state(PeerConnection*) { return PEER_CONNECTION_COMPLETED; }
 const char* peer_connection_state_to_string(PeerConnectionState) { return "completed"; }
+void peer_connection_set_video_rtx_payload_type(PeerConnection*, uint8_t, uint8_t) {}
 }
 
 namespace nxnow {
@@ -47,6 +48,7 @@ WebRtcSession::WebRtcSession(const std::string& url, const std::string&, const s
 WebRtcSession::~WebRtcSession() = default;
 void WebRtcSession::log_stream_summary(const char*) {}
 void WebRtcSession::request_stop() { stop_requested_.store(true); }
+void WebRtcSession::fall_back_to_h264(const char*) {}
 FFmpegVideoDecoder::~FFmpegVideoDecoder() = default;
 int FFmpegVideoDecoder::setup(int, int, int, int, void*, int) { return 0; }
 void FFmpegVideoDecoder::cleanup() {}

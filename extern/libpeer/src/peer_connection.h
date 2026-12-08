@@ -101,6 +101,14 @@ typedef struct PeerVideoRtpStats {
   uint32_t access_units_dropped;
   uint32_t nack_requests;
   uint32_t nack_packets_requested;
+  // Diagnostics: packets SRTP refused (a replay window too short drops
+  // retransmissions) and RTP packets of a stream the session does not play,
+  // with the payload type of the last one (retransmissions sent as RTX).
+  uint32_t srtp_failures;
+  uint32_t foreign_rtp_packets;
+  uint32_t foreign_rtp_payload_type;
+  // Retransmissions received as RTX and given back to the video stream.
+  uint32_t rtx_packets;
 } PeerVideoRtpStats;
 
 typedef struct PeerConfiguration {
@@ -125,6 +133,12 @@ typedef struct PeerConfiguration {
 typedef struct PeerConnection PeerConnection;
 
 int peer_connection_get_video_rtp_stats(PeerConnection* pc, PeerVideoRtpStats* stats);
+
+// RTX (RFC 4588): the server resends lost video packets on their own payload
+// type, the original sequence number first. They are rebuilt as the original
+// packets. 0 (the default) leaves that payload type unread.
+void peer_connection_set_video_rtx_payload_type(PeerConnection* pc, uint8_t rtx_payload_type,
+                                                uint8_t media_payload_type);
 
 const char* peer_connection_state_to_string(PeerConnectionState state);
 

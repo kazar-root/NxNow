@@ -91,6 +91,11 @@ StreamView::StreamView(
     stream_region_ = stream_settings.region;
     is_wow_session_ = nxnow::input::IsWorldOfWarcraft(game_title_);
     controller_layout_ = nxnow::input::ControllerLayoutForGame(game_title_, stream_settings.controller_layout);
+#if defined(NXNOW_MOBILE)
+    // View and Menu (Select and Start) held 4 seconds end the session.
+    stream_shortcut_chord_.SetExitHoldMs(4000);
+    nxnow::mobile::SetStreamWifiLock(true);
+#endif
     intro_shortcuts_enabled_ = nxnow::input::IsBattleNetStore(launch_store) || is_wow_session_;
     launcher_mouse_ = nxnow::input::LauncherMouseController(true);
     nxnow::SetStreamDiagnosticsEnabled(debug_diagnostics_);
@@ -146,6 +151,7 @@ StreamView::StreamView(
 StreamView::~StreamView() {
 #ifdef NXNOW_MOBILE
     StopTouchControls();
+    nxnow::mobile::SetStreamWifiLock(false);
 #endif
     SetKeyboardUiBlocked(false);
     ReleaseRemoteMouseButton();
@@ -552,6 +558,13 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     // audio playback clock. Audio-clock pacing added the audio buffer depth to
     // video latency and held frames whenever audio playback stalled.
     bool got_frame = false;
+#if defined(__ANDROID__)
+    // MediaCodec pictures are drawn straight from the video chip.
+    if (session_ && session_->draw_android_video()) {
+        got_frame = true;
+        launcher_hint_.FirstFrame(std::chrono::steady_clock::now());
+    } else
+#endif
     AVFrameHolder::instance().get([this, vg, width, height, &got_frame](AVFrame* frame, uint64_t generation, bool reused) {
         if (session_) {
             session_->draw(vg, width, height, frame, generation);

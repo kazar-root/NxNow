@@ -51,6 +51,10 @@ void FingerToInterface(float window_x, float window_y, float& x, float& y);
 // whole screen. Applied at once, and again when the safe area changes.
 void SetAvoidNotch(bool avoid);
 
+// Android: Wi-Fi without power saving or background scans while a game
+// streams (main thread). Elsewhere it does nothing.
+void SetStreamWifiLock(bool held);
+
 // Whether the video chip decodes this codec (VideoToolbox on iPhone and
 // iPad). AV1 needs an A17 Pro, an M3 or newer.
 bool DecodesInHardware(video::VideoCodec codec);

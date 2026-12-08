@@ -3,10 +3,12 @@
 #include "network_loop_policy.hpp"
 #include "stream_mode_policy.hpp"
 #include "startup_timeout_policy.hpp"
+#include "stream_thread_priority.hpp"
 #include "stream/ffmpeg/AVFrameHolder.hpp"
 #include "borealis/core/logger.hpp"
 #include "internal.hpp"
 #if defined(PLATFORM_IOS)
+#include "platform/ios_video_textures.hpp"
 #include "platform/mobile_platform.hpp"
 #endif
 
@@ -118,6 +120,14 @@ WebRtcSession::WebRtcSession(
     audio_ = std::make_unique<AudioPipeline>();
     audio_->configure(settings_.audio_volume, settings_.audio_buffer_ms);
 
+#if defined(__ANDROID__)
+    // The video chip decodes into pictures OpenGL draws without a copy.
+    if (settings_.video_backend != "Software") {
+        android_surface_ = std::make_unique<nxnow::android::VideoSurface>();
+        if (!android_surface_->Create(settings_.width, settings_.height))
+            android_surface_.reset();
+    }
+#endif
     const bool previous_nvdec_crash = settings_.video_backend == "Auto" &&
                                       ConsumeNvdecCrashMarker();
     auto_safe_mode_used_ = previous_nvdec_crash;
@@ -148,12 +158,18 @@ WebRtcSession::WebRtcSession(
         video_backend_name_ = "FFmpeg-SW-3T/Vulkan-upload";
 #elif defined(PLATFORM_IOS)
     if (decoder_setup_result_ == 0 && decoder_->uses_videotoolbox())
-        video_backend_name_ = std::string("VideoToolbox-") +
-            nxnow::video::VideoCodecName(video_codec_) + "/OpenGL-upload";
+        video_backend_name_ = std::string("VideoToolbox-") + nxnow::video::VideoCodecName(video_codec_) +
+            (nxnow::ios::ZeroCopyEnabled() ? "/OpenGL-zero-copy" : "/OpenGL-upload");
     else if (decoder_setup_result_ == 0)
         video_backend_name_ = decoder_fallback_used_
             ? "FFmpeg-SW-3T/OpenGL-upload(auto-fallback)"
             : "FFmpeg-SW-3T/OpenGL-upload";
+#elif defined(__ANDROID__)
+    if (decoder_setup_result_ == 0 && decoder_->uses_mediacodec())
+        video_backend_name_ = std::string("MediaCodec-") + nxnow::video::VideoCodecName(video_codec_) +
+            "/OpenGL-zero-copy(" + decoder_->mediacodec_name() + ")";
+    else if (decoder_setup_result_ == 0)
+        video_backend_name_ = "FFmpeg-SW-3T/OpenGL-upload";
 #elif !defined(USE_DK_RENDERER)
     if (decoder_setup_result_ == 0)
         video_backend_name_ = "FFmpeg-SW-3T/OpenGL-upload";
@@ -175,12 +191,27 @@ WebRtcSession::WebRtcSession(
 }
 
 int WebRtcSession::setup_video_decoder(nxnow::video::VideoCodec codec, bool force_software) {
+#if defined(__ANDROID__)
+    android_hw_active_.store(false, std::memory_order_release);
+#endif
     if (decoder_)
         decoder_->cleanup();
     decoder_ = std::make_unique<FFmpegVideoDecoder>(settings_.image_quality_mode);
+#if defined(__ANDROID__)
+    if (android_surface_)
+        decoder_->set_android_window(android_surface_->Window());
+    mediacodec_units_ = 0;
+    mediacodec_idr_seen_ = false;
+    const int result = decoder_->setup(
+        VideoFormatFor(codec), settings_.width, settings_.height, settings_.fps, nullptr,
+        force_software ? VIDEO_DECODER_FORCE_SOFTWARE : VIDEO_DECODER_PREFER_HARDWARE);
+    android_hw_active_.store(result == 0 && decoder_->uses_mediacodec(), std::memory_order_release);
+    return result;
+#else
     return decoder_->setup(
         VideoFormatFor(codec), settings_.width, settings_.height, settings_.fps, nullptr,
         force_software ? VIDEO_DECODER_FORCE_SOFTWARE : VIDEO_DECODER_PREFER_HARDWARE);
+#endif
 }
 
 void WebRtcSession::fall_back_to_h264(const char* reason) {
@@ -317,6 +348,11 @@ void WebRtcSession::start_network_worker() {
 }
 
 void WebRtcSession::network_loop() {
+#if defined(NXNOW_MOBILE)
+    const bool raised = nxnow::RaiseStreamThreadPriority(nxnow::StreamThread::Network);
+    brls::Logger::info("TRANSPORT network priority={} udpReceiveBuffer={}",
+                       raised ? "raised" : "default", udp_socket_receive_buffer_bytes);
+#endif
     while (network_running_.load(std::memory_order_acquire)) {
         bool can_run = false;
         int batch_size = 0;

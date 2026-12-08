@@ -17,6 +17,10 @@ extern "C"
 #endif
 #pragma once
 
+#if defined(PLATFORM_IOS)
+#include "../../platform/ios_video_textures.hpp"
+#endif
+
 #define PLANES_NUM_MAX 3
 
 class GLVideoRenderer : public IVideoRenderer {
@@ -38,6 +42,14 @@ class GLVideoRenderer : public IVideoRenderer {
     void releaseGlResources();
     void checkAndInitialize(int width, int height, AVFrame* frame);
     void checkAndUpdateScale(int width, int height, AVFrame* frame);
+    bool sharedPictures() const
+    {
+#if defined(PLATFORM_IOS)
+        return m_shared_pictures;
+#else
+        return false;
+#endif
+    }
 
     bool m_is_initialized = false;
     GLuint m_texture_id[PLANES_NUM_MAX] = {0, 0, 0};
@@ -71,6 +83,12 @@ class GLVideoRenderer : public IVideoRenderer {
     int currentFrameTypePlanesNum = 0;
     const int (*currentPlanes)[5] = nullptr;
     int currentFormat = 0;
+
+#if defined(PLATFORM_IOS)
+    // VideoToolbox pictures read by the shader where they are, no upload.
+    bool m_shared_pictures = false;
+    nxnow::ios::PictureTextures m_ios_pictures;
+#endif
 };
 
 #endif // USE_GL_RENDERER

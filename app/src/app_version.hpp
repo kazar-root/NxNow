@@ -1,7 +1,7 @@
 #pragma once
 
 #ifndef NXNOW_APP_VERSION
-#define NXNOW_APP_VERSION "0.2.6"
+#define NXNOW_APP_VERSION "0.2.7"
 #endif
 
 namespace nxnow

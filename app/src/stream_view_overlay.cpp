@@ -113,9 +113,14 @@ void StreamView::DrawPerformanceOverlay(NVGcontext* vg, float x, float y) {
     }
 
     const int battery = CurrentBatteryLevel();
-    const std::string battery_text = nxnow::Tr("Battery") + " " +
-        (battery >= 0 && battery <= 100 ? std::to_string(battery) + "%" : "—");
-    const std::string line = std::string(text) + "     " + battery_text + "     " +
+    const bool has_battery = battery >= 0 && battery <= 100;
+    std::string battery_text = nxnow::Tr("Battery") + " " + (has_battery ? std::to_string(battery) + "%" : "—") + "     ";
+#if defined(NXNOW_MOBILE)
+    // A TV or a plugged-in box has no battery: nothing to show.
+    if (!has_battery)
+        battery_text.clear();
+#endif
+    const std::string line = std::string(text) + "     " + battery_text +
         nxnow::Tr(nxnow::input::InputModeLabel(launcher_mouse_.mouse_mode()));
     const float box_width = nxnow::ui::TextWidth(line, 18, nxnow::ui::FontRole::Body) + 40;
     const float box_x = x + 16.0f;
@@ -457,7 +462,11 @@ void StreamView::DrawStreamEndNotice(
             break;
         case nxnow::StreamEndReason::NetworkLost:
             title = nxnow::Tr("Network connection lost");
+#if defined(NXNOW_MOBILE)
+            detail = nxnow::Tr("Check the internet connection");
+#else
             detail = nxnow::Tr("Check the Switch internet connection");
+#endif
             break;
         case nxnow::StreamEndReason::ServerDisconnected:
             title = nxnow::Tr("Streaming server disconnected");

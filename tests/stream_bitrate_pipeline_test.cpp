@@ -43,8 +43,11 @@ void CheckNegotiatedSettings(const nxnow::StreamSettings& settings)
         return sdp.find("\n" + line + "\n") != std::string::npos;
     };
     assert(has_line("a=vqos.bw.maximumBitrateKbps:" + std::to_string(settings.bitrate_kbps)));
-    assert(has_line("a=vqos.bw.minimumBitrateKbps:4000"));
-    const std::string startup = std::to_string(std::max(4000, settings.bitrate_kbps));
+    // The stream starts at a quarter of the maximum (at least 5 Mbps) and climbs.
+    const int maximum = std::max(4000, settings.bitrate_kbps);
+    const int minimum = std::min(maximum, 5000);
+    assert(has_line("a=vqos.bw.minimumBitrateKbps:" + std::to_string(minimum)));
+    const std::string startup = std::to_string(std::max(minimum, maximum / 4));
     assert(has_line("a=video.initialBitrateKbps:" + startup));
     assert(has_line("a=video.initialPeakBitrateKbps:" + startup));
     assert(has_line("a=video.maxFPS:" + std::to_string(settings.fps)));

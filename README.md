@@ -2,7 +2,7 @@
 
 <img src="resources/icon/nxnow-logo-original.png" alt="NxNow logo" width="240" />
 
-# V0.2g NxNow
+# V0.2h NxNow
 
 ### Your PC games. Your Nintendo Switch. Anywhere.
 
@@ -19,6 +19,22 @@ Beautiful design · Multilingual experience · Controller-first navigation · Cl
 </div>
 
 ---
+
+## What's new in v0.2h
+
+**Smoother streaming on every device: Switch, Switch 2, iPhone, iPad, Android and Google TV.** **v0.2g and earlier versions have stream anomalies**: a lost video packet was never recovered, so the picture froze until the next full image, and Google TV and Android decoded the video on the processor, far too slowly for most TVs. Please update every device.
+
+- **Lost packets come back.** The server resends lost video packets on a separate repair stream, which NxNow now reads on every device: a lost packet no longer freezes the picture until the next full image.
+- **Fewer lost packets, especially on Wi-Fi.** The server spreads each picture's packets over time, the stream starts at a moderate bitrate and climbs as far as the connection allows, and missing packets are asked for again the way the official apps do.
+- **Hardware video decoding on Google TV and Android.** The video chip decodes the stream and shows each picture directly, without copies, instead of the processor. If a chip cannot show the picture, NxNow switches back to the processor by itself. Wi-Fi stays at full speed during a game (no power saving or background scans), and the video chip is no longer reset after a lost picture.
+- **Lighter video on iPhone and iPad.** Decoded pictures go straight to the screen instead of being copied through memory.
+- **Quit a game with the controller.** On a phone, tablet or TV, hold **View + Menu** (**Select + Start** on other controllers) for **4 seconds** to end the GeForce NOW session.
+- **Your microphone on a TV, phone or tablet**: a headset or USB microphone plugged into the device is used for voice chat when the Microphone setting is on.
+- **No more Switch names on phones, tablets and TVs**: the setting is now **Swap A/B and X/Y**, and help screens name your controller's buttons. The stats overlay no longer shows a battery level on a TV.
+
+**The application identifies this release as 0.2.7 on every device, Switch and Switch 2 included.**
+
+> **Have fun!**
 
 ## What's new in v0.2g
 
@@ -199,7 +215,7 @@ NxNow for Android (7.0 or later) is distributed as **`NxNow-Android.apk`**, outs
 2. Open it and allow that app to install unknown apps when Android asks. If Play Protect warns you, choose **Install anyway**.
 3. Open NxNow and sign in to NVIDIA as on the Switch.
 
-On a TV, NxNow appears on the home screen with its banner. The remote moves through the menus and **Back** goes back; play with a Bluetooth controller. **ZR + R3** opens the TV's keyboard to type in a game. The on-screen controller and the **Screen notch** option are not shown on a TV.
+On a TV, NxNow appears on the home screen with its banner. The remote moves through the menus and **Back** goes back; play with a Bluetooth controller. **RT + R3** opens the TV's keyboard to type in a game, and holding **View + Menu** (**Select + Start**) for 4 seconds ends the session. The on-screen controller and the **Screen notch** option are not shown on a TV. An Ethernet cable gives the steadiest picture; on Wi-Fi, the quality of your network decides how many packets are lost.
 
 Updates install over the previous version and keep your account and settings.
 
@@ -220,8 +236,8 @@ On iPhone, iPad and Android phones and tablets, the on-screen controller appears
 
 ### Microphone
 
-1. On Switch, connect a headset with a microphone to the console: to the headphone jack, or a USB headset. On a phone or tablet, its own microphone or headset is used.
-2. In NxNow, open **Settings › Advanced options › Controls & audio**, set **Microphone** to **Enabled**, then save. On a phone or tablet, allow NxNow to use the microphone when asked.
+1. On Switch, connect a headset with a microphone to the console: to the headphone jack, or a USB headset. On a phone or tablet, its own microphone or a plugged-in headset is used; on a TV, plug in a USB or Bluetooth headset or microphone.
+2. In NxNow, open **Settings › Advanced options › Controls & audio**, set **Microphone** to **Enabled**, then save. On a phone, tablet or TV, allow NxNow to use the microphone when asked.
 3. Launch your game. In its voice-chat options, choose the default microphone.
 
 Voice chat works in games that support it. If the headset is connected after the game starts, NxNow detects it within a few seconds.
@@ -239,6 +255,8 @@ By default, NxNow follows your console language for its interface and requests t
 | **ZR / ZL** (mouse mode) | Left / right click |
 | **D-pad** (mouse mode) | Keyboard arrow keys |
 | **−** (mouse mode) | Escape |
+
+With a controller on iPhone, iPad, Android or a TV, the same shortcuts use your controller's names: **RT + R3** opens the keyboard, **View + Menu** shows the HUD, **hold View + Menu** for 4 seconds (**Select + Start** on other controllers) leaves the game, and **RT / LT** click in mouse mode.
 
 ℹ️ Questions about sign-in, keyboards, 60 FPS or connection tips? See the **[FAQ & Tips](FAQ.md)**.
 

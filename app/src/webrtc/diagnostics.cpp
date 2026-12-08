@@ -5,6 +5,8 @@
 #include "diagnostic_writer.hpp"
 #include "internal.hpp"
 
+#include <borealis/core/logger.hpp>
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -122,6 +124,9 @@ void WebRtcSession::record_ui_event(const std::string& event) {
 
 
 void WebRtcSession::maybe_log_stream_diagnostics() {
+#if defined(__ANDROID__)
+    log_android_summary();
+#endif
     if (!settings_.debug_diagnostics)
         return;
     if (!pc_)
@@ -276,6 +281,43 @@ void WebRtcSession::log_stream_summary(const char* reason) {
                     std::to_string(frame_holder.getCatchUpDropStat()));
 }
 
+
+#if defined(__ANDROID__)
+// One short line every 5 seconds in the system log (adb logcat), whatever
+// the diagnostics setting: how the stream goes on a TV or phone.
+void WebRtcSession::log_android_summary() {
+    if (!pc_)
+        return;
+    const auto now = std::chrono::steady_clock::now();
+    if (android_summary_at_.time_since_epoch().count() != 0 &&
+        now - android_summary_at_ < std::chrono::seconds(5))
+        return;
+    const VideoPerformanceCounters video = get_video_performance();
+    PeerVideoRtpStats rtp {};
+    (void)peer_connection_get_video_rtp_stats(pc_, &rtp);
+    const double seconds = android_summary_at_.time_since_epoch().count() == 0 ? 0.0
+        : std::chrono::duration<double>(now - android_summary_at_).count();
+    const auto rate = [seconds](uint64_t current, uint64_t previous) {
+        return seconds > 0.0 && current >= previous ? static_cast<double>(current - previous) / seconds : 0.0;
+    };
+    const auto& last = android_summary_video_;
+    brls::Logger::info(
+        "STATS {}{} in/dec/out={:.0f}/{:.0f}/{:.0f}fps {:.1f}Mbps rtt={}ms decodeP95={}us queue={}/{} "
+        "renderP95={}us rtp gaps={} late={} reordered={} skips={} nack={}/{} auDrop={} decodeErrors={} keyframes={} "
+        "srtpFail={} rtx={} foreign={}(pt {})",
+        video_backend_name_, mediacodec_fallback_used_.load() ? " -> software" : "",
+        rate(video.access_units, last.access_units),
+        rate(video.decoded_frames, last.decoded_frames), rate(video.presented_frames, last.presented_frames),
+        rate(video.access_unit_bytes, last.access_unit_bytes) * 8.0 / 1000000.0, get_network_rtt_ms(),
+        video.decode_us_p95, video.decode_queue_size, video.decode_queue_high_water, video.render_us_p95,
+        rtp.sequence_gaps, rtp.late_packets_dropped, rtp.reordered_packets, rtp.forced_sequence_skips,
+        rtp.nack_requests, rtp.nack_packets_requested, rtp.access_units_dropped, decode_errors_.load(),
+        keyframe_request_attempts_, rtp.srtp_failures, rtp.rtx_packets, rtp.foreign_rtp_packets,
+        rtp.foreign_rtp_payload_type);
+    android_summary_at_ = now;
+    android_summary_video_ = video;
+}
+#endif
 
 VideoPerformanceCounters WebRtcSession::get_video_performance() const {
     VideoPerformanceCounters result;

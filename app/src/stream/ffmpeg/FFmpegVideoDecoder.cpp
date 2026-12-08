@@ -3,6 +3,12 @@
 #include "borealis.hpp"
 #include "../../video_quality_policy.hpp"
 #include "../DecodeQueuePolicy.hpp"
+#if defined(__ANDROID__)
+#include "../android/MediaCodecVideo.hpp"
+#endif
+#if defined(PLATFORM_IOS)
+#include "../../platform/ios_video_textures.hpp"
+#endif
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -68,6 +74,22 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
     m_uses_hardware_frames =
         (dr_flags & VIDEO_DECODER_PREFER_HARDWARE) != 0 &&
         (dr_flags & VIDEO_DECODER_FORCE_SOFTWARE) == 0;
+#if defined(__ANDROID__)
+    // The video chip first: pictures go straight to OpenGL. Software
+    // decoding only for H.264, when the device cannot do that.
+    m_uses_hardware_frames = false;
+    if (m_android_window && (dr_flags & VIDEO_DECODER_FORCE_SOFTWARE) == 0) {
+        auto mediacodec = std::make_unique<nxnow::android::MediaCodecDecoder>();
+        if (mediacodec->Open(video_format, width, height, redraw_rate,
+                             static_cast<ANativeWindow*>(m_android_window)) == 0) {
+            m_mediacodec = std::move(mediacodec);
+            return 0;
+        }
+        brls::Logger::warning("FFmpeg: MediaCodec unavailable, software decoding");
+    }
+    if ((video_format & VIDEO_FORMAT_MASK_H264) == 0)
+        return -1;
+#endif
 #if defined(PLATFORM_IOS)
     // The video chip decodes; each picture is then copied to memory for the
     // OpenGL renderer. If VideoToolbox refuses a stream, FFmpeg decodes it
@@ -266,6 +288,9 @@ int FFmpegVideoDecoder::setup(int video_format, int width, int height,
 
 void FFmpegVideoDecoder::cleanup() {
     brls::Logger::info("FFmpeg: Cleanup...");
+#if defined(__ANDROID__)
+    m_mediacodec.reset();
+#endif
 
     av_packet_free(&m_packet);
 
@@ -299,6 +324,13 @@ void FFmpegVideoDecoder::cleanup() {
 int FFmpegVideoDecoder::submit_decode_unit(uint8_t* indata, int inlen, int64_t pts) {
     if (!indata || inlen <= 0)
         return 0;
+#if defined(__ANDROID__)
+    if (m_mediacodec) {
+        if (static_cast<size_t>(inlen) > nxnow::video::MaximumDecodeUnitBytes())
+            return -1;
+        return m_mediacodec->Submit(indata, inlen);
+    }
+#endif
 
     if (static_cast<size_t>(inlen) > nxnow::video::MaximumDecodeUnitBytes()) {
         brls::Logger::error("FFmpeg: access unit exceeds 2 MiB limit");
@@ -361,7 +393,28 @@ int FFmpegVideoDecoder::submit_decode_unit(uint8_t* indata, int inlen, int64_t p
     return decoded_frames;
 }
 
+uint64_t FFmpegVideoDecoder::decoded_frame_count() const {
+#if defined(__ANDROID__)
+    if (m_mediacodec)
+        return m_mediacodec->DecodedFrames();
+#endif
+    return m_frames_out;
+}
+
+#if defined(__ANDROID__)
+std::string FFmpegVideoDecoder::mediacodec_name() const {
+    return m_mediacodec ? m_mediacodec->Name() : std::string();
+}
+#endif
+
 void FFmpegVideoDecoder::reset_stream() {
+#if defined(__ANDROID__)
+    // MediaCodec starts again on the next keyframe by itself. A flush only
+    // threw away pictures already decoded and, on TV chips, stalled output
+    // (once per lost picture on Wi-Fi).
+    if (m_mediacodec)
+        return;
+#endif
     if (m_decoder_context)
         avcodec_flush_buffers(m_decoder_context);
 }
@@ -450,7 +503,11 @@ AVFrame* FFmpegVideoDecoder::get_frame(bool native_frame, int& decode_error) {
         // VideoToolbox refused the stream and FFmpeg decoded this picture
         // in software: it is already in memory.
         m_last_frame_hardware = decodeFrame->hw_frames_ctx != nullptr;
-        if (!m_last_frame_hardware) {
+        // An 8-bit picture in GPU-shared memory goes to OpenGL as it is
+        // (GLVideoRenderer), without a copy to memory and back.
+        m_last_frame_shared = m_last_frame_hardware && decodeFrame->format == AV_PIX_FMT_VIDEOTOOLBOX &&
+            nxnow::ios::ZeroCopyEnabled() && nxnow::ios::IsSharablePicture(decodeFrame->data[3]);
+        if (!m_last_frame_hardware || m_last_frame_shared) {
             av_frame_move_ref(resultFrame, decodeFrame);
         } else
 #endif

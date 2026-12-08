@@ -37,10 +37,11 @@ int main()
 
     for (const auto& line : {
         "a=video.maxFPS:60",
-        "a=video.initialBitrateKbps:12000",
-        "a=video.initialPeakBitrateKbps:12000",
+        // Starts at a quarter of the maximum (at least 5 Mbps) and climbs.
+        "a=video.initialBitrateKbps:5000",
+        "a=video.initialPeakBitrateKbps:5000",
+        "a=vqos.bw.minimumBitrateKbps:5000",
         "a=vqos.bw.maximumBitrateKbps:12000",
-        "a=vqos.bw.minimumBitrateKbps:4000",
         "a=vqos.dynamicStreamingMode:0",
         "a=vqos.drc.enable:0",
         "a=vqos.resControl.cpmRtc.featureMask:0",
@@ -51,23 +52,33 @@ int main()
         assert(HasLine(sdp, line));
     }
 
-    for (const auto& attribute : {
-        "vqos.bw.peakBitrateKbps:",
-        "vqos.bw.serverPeakBitrateKbps:",
-        "vqos.bw.enableBandwidthEstimation:",
-        "vqos.bw.disableBitrateLimit:",
-        "vqos.grc.maximumBitrateKbps:",
-        "vqos.grc.enable:",
-        "vqos.dfc.enable:",
-        "vqos.dfc.adjustResAndFps:",
+    // Paced packets, the server's bandwidth estimate, SDR.
+    for (const auto& line : {
+        "a=packetPacing.version:3",
+        "a=packetPacing.mode:1",
+        "a=video.framePacing.pid.minTargetFrameTimeUs:15833",
+        "a=vqos.bw.enableBandwidthEstimation:1",
+        "a=vqos.bw.peakBitrateKbps:12000",
+        "a=vqos.dfc.enable:0",
+        "a=vqos.grc.enable:0",
+        "a=video.dx9EnableHdr:0",
+        "a=vqos.adjustStreamingFpsDuringOutOfFocus:0",
     }) {
-        assert(!HasAttribute(sdp, attribute));
+        assert(HasLine(sdp, line));
     }
+    // Inside the video section, before the bitrate lines and the audio.
+    assert(sdp.find("a=packetPacing.version:3") < sdp.find("a=video.maxNumReferenceFrames:4"));
+    assert(sdp.find("a=packetPacing.version:3") > sdp.find("m=video"));
+    assert(!HasLine(sdp, "a=video.dx9EnableHdr:1"));
+    assert(HasAttribute(sdp, "video.adaptiveQuantization.spatialAQSetting:"));
 
     settings.bitrate_kbps = 20000;
     const std::string quality_sdp = nxnow::webrtc::BuildNvstSdp(
         answer, settings, nxnow::webrtc::RiInputCapabilities {});
-    assert(HasLine(quality_sdp, "a=video.initialBitrateKbps:20000"));
+    assert(HasLine(quality_sdp, "a=video.initialBitrateKbps:5000"));
+    settings.bitrate_kbps = 40000;
+    assert(HasLine(nxnow::webrtc::BuildNvstSdp(answer, settings, nxnow::webrtc::RiInputCapabilities {}),
+                   "a=video.initialBitrateKbps:10000"));
     assert(HasLine(quality_sdp, "a=vqos.bw.maximumBitrateKbps:20000"));
     return 0;
 }

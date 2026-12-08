@@ -299,6 +299,12 @@ static int dtls_srtp_key_derivation(DtlsSrtp* dtls_srtp, const unsigned char* ma
   memcpy(dtls_srtp->remote_policy_key + SRTP_MASTER_KEY_LENGTH, remote_salt, SRTP_MASTER_SALT_LENGTH);
 
   dtls_srtp->remote_policy.ssrc.type = ssrc_any_inbound;
+#if defined(PEER_SRTP_REPLAY_WINDOW)
+  // libsrtp keeps 128 packets by default: a retransmitted packet arriving
+  // after more than that (an IDR burst, a high bitrate) was refused as a
+  // replay, so a lost packet always cost a keyframe.
+  dtls_srtp->remote_policy.window_size = PEER_SRTP_REPLAY_WINDOW;
+#endif
   dtls_srtp->remote_policy.key = dtls_srtp->remote_policy_key;
   dtls_srtp->remote_policy.next = NULL;
 

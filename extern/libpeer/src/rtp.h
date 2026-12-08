@@ -97,9 +97,19 @@ typedef void (*RtpOnVideoPacket)(const PeerVideoPacket* packet, void* user_data)
 // A heavy 720p frame at 15-20 Mbps is ~60-80 packets that Wi-Fi delivers in
 // one burst, so the packet bound must cover a frame plus a NACK round trip.
 // The time bound caps the wait for a retransmission (adaptive, RTT-based).
+// NxNow widens both (CMakeLists.txt, mobile.cmake): at high bitrates a
+// picture plus a retransmission's round trip spans several hundred packets.
+#ifndef RTP_REORDER_WINDOW
 #define RTP_REORDER_WINDOW 256
+#endif
+#ifndef RTP_REORDER_MAX_HOLD_PACKETS
 #define RTP_REORDER_MAX_HOLD_PACKETS 192
+#endif
+// The GeForce NOW clients wait 52 ms for a missing packet; NxNow does too
+// (CMakeLists.txt and cmake/mobile.cmake set it).
+#ifndef RTP_REORDER_MAX_HOLD_MS
 #define RTP_REORDER_MAX_HOLD_MS 45
+#endif
 #define RTP_REORDER_PACKET_CAPACITY (CONFIG_MTU + 256)
 
 struct RtpDecoder {

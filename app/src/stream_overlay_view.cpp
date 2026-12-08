@@ -14,8 +14,13 @@ StreamOverlayDisplay FormatStreamOverlay(const StreamOverlaySample& sample)
 {
     StreamOverlayDisplay display;
     display.game_title = sample.game_title.empty() ? Tr("GeForce NOW session") : sample.game_title;
-    display.battery = Tr("Battery") + " " + (sample.battery_percent >= 0 && sample.battery_percent <= 100
-        ? std::to_string(sample.battery_percent) + "%" : "—");
+    const bool has_battery = sample.battery_percent >= 0 && sample.battery_percent <= 100;
+    display.battery = Tr("Battery") + " " + (has_battery ? std::to_string(sample.battery_percent) + "%" : "—");
+#if defined(NXNOW_MOBILE)
+    // A TV or a plugged-in box has no battery: nothing to show.
+    if (!has_battery)
+        display.battery.clear();
+#endif
     display.input_mode = Tr(input::InputModeLabel(sample.keyboard_mouse_mode));
     display.provider = sample.provider.empty() ? "GeForce NOW" : sample.provider;
     display.connection = Tr(sample.peer_connected ? "Connected" : sample.signaling_connected ? "Negotiating" : "Connecting");
@@ -171,7 +176,11 @@ void StreamOverlayView::draw(NVGcontext* vg, float x, float y, float width, floa
         text(dx, dy + 24, display_.details[index].c_str(), 16, ui::Text(), ui::FontRole::Mono);
         nvgRestore(vg);
     }
+#if defined(NXNOW_MOBILE)
+    static constexpr const char* keys[] = {"View + Menu", "R3 + RT", "Keyboard strip", "B", "Hold View + Menu", "Hold Menu", "Touch", "LB + X"};
+#else
     static constexpr const char* keys[] = {"Minus + Plus", "R3 + ZR", "Keyboard strip", "B", "+ + − + ZL + ZR", "Hold +", "Touch", "L + X"};
+#endif
     static constexpr const char* actions[] = {"Show or hide stream stats", "On-screen keyboard", "Esc, Win and Windows shortcuts", "Close menu or keyboard", "Exit the stream", "Xbox Guide button", "Remote pointer", "NTE auto-login"};
     for (size_t index = 0; index < (display_.nte_session ? 8u : 7u); ++index)
     {
@@ -186,7 +195,11 @@ void StreamOverlayView::draw(NVGcontext* vg, float x, float y, float width, floa
     nvgRect(vg, 0, 660, 1280, 1);
     nvgFillColor(vg, ui::Rule());
     nvgFill(vg);
+#if defined(NXNOW_MOBILE)
+    text(40, 690, "Menu controls stay on this device and are not sent to the game.", 16, ui::Muted());
+#else
     text(40, 690, "Menu controls stay on your Switch and are not sent to the game.", 16, ui::Muted());
+#endif
     text(1240, 690, "B  Close menu", 17, ui::Text(), ui::FontRole::Medium, NVG_ALIGN_RIGHT);
     nvgRestore(vg);
 }

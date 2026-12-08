@@ -4,6 +4,9 @@
 #include "signaling_diagnostics.hpp"
 #include "stream/RemoteCandidatePolicy.hpp"
 #include "internal.hpp"
+#if defined(__ANDROID__)
+#include <borealis/core/logger.hpp>
+#endif
 
 #include <jansson.h>
 #include <algorithm>
@@ -147,6 +150,30 @@ std::vector<std::string> FindRtcpFbForPayload(const std::vector<std::string>& li
             feedback.push_back(line);
     }
     return feedback;
+}
+
+// The offer's RTX payload type for this video payload type (RFC 4588:
+// "a=rtpmap:N rtx/90000" with "a=fmtp:N apt=<video>;rtx-time=..."), or 0.
+int FindOfferRtxPayloadType(const std::vector<std::string>& lines, int video_payload_type)
+{
+    const std::string apt = "apt=" + std::to_string(video_payload_type);
+    for (const auto& line : lines) {
+        if (!StartsWithString(line, "a=fmtp:"))
+            continue;
+        const size_t space = line.find(' ');
+        if (space == std::string::npos)
+            continue;
+        // apt=101 among the parameters, not apt=1010.
+        const std::string parameters = ";" + line.substr(space + 1) + ";";
+        if (parameters.find(";" + apt + ";") == std::string::npos)
+            continue;
+        const std::string payload = line.substr(7, space - 7);
+        const int rtx = std::atoi(payload.c_str());
+        if (rtx > 0 && rtx < 128 &&
+            std::find(lines.begin(), lines.end(), "a=rtpmap:" + payload + " rtx/90000") != lines.end())
+            return rtx;
+    }
+    return 0;
 }
 
 std::string FindTransportCcExtmap(const std::vector<std::string>& lines)
@@ -386,7 +413,8 @@ std::string AdaptAnswerSdpToOffer(
     const std::string& offer_sdp,
     const nxnow::StreamSettings& settings,
     nxnow::video::VideoCodec codec,
-    int video_payload_type)
+    int video_payload_type,
+    int rtx_payload_type)
 {
     const bool h264 = codec == nxnow::video::VideoCodec::H264;
     const int h264_payload_type = video_payload_type;
@@ -421,13 +449,15 @@ std::string AdaptAnswerSdpToOffer(
     bool audio_red_added = false;
 
     const std::string payload = std::to_string(h264_payload_type);
+    const std::string rtx_payload = rtx_payload_type > 0 ? std::to_string(rtx_payload_type) : "";
 
     for (const auto& line : lines) {
         if (StartsWith(line, "m=")) {
             in_video = StartsWith(line, "m=video");
             in_audio = StartsWith(line, "m=audio");
             if (in_video) {
-                out.push_back("m=video 9 UDP/TLS/RTP/SAVPF " + payload);
+                out.push_back("m=video 9 UDP/TLS/RTP/SAVPF " + payload +
+                              (rtx_payload.empty() ? "" : " " + rtx_payload));
                 continue;
             } else if (in_audio) {
                 out.push_back(offer_audio_red_rtpmap.empty()
@@ -492,6 +522,11 @@ std::string AdaptAnswerSdpToOffer(
             const char* name = codec == nxnow::video::VideoCodec::AV1 ? "AV1"
                              : codec == nxnow::video::VideoCodec::H265 ? "H265" : "H264";
             out.push_back("a=rtpmap:" + payload + " " + name + "/90000");
+            if (!rtx_payload.empty()) {
+                // Lost packets come back as RTX (libpeer rebuilds them).
+                out.push_back("a=rtpmap:" + rtx_payload + " rtx/90000");
+                out.push_back("a=fmtp:" + rtx_payload + " apt=" + payload);
+            }
             continue;
         }
 
@@ -804,7 +839,20 @@ void WebRtcSession::handle_signaling_message(const std::string& msg) {
                                 else if (in_video && (StartsWith(line, "a=rtpmap:") ||
                                                       StartsWith(line, "a=fmtp:")))
                                     AppendStreamLog("SDP offer_video " + line);
+#if defined(__ANDROID__)
+                                // adb logcat: whether lost packets can come back
+                                // (RTX, FlexFEC) and how. Codec lines only.
+                                if (in_video && (StartsWith(line, "a=rtpmap:") || StartsWith(line, "a=fmtp:") ||
+                                                 StartsWith(line, "a=rtcp-fb:") || StartsWith(line, "a=ssrc-group:")))
+                                    brls::Logger::info("SDP offer_video {}", line);
+#endif
                             }
+#if defined(__ANDROID__)
+                            for (const auto& line : SplitSdpLines(nvst_offer_sdp)) {
+                                if (line.find("Nack") != std::string::npos || line.find("fec") != std::string::npos)
+                                    brls::Logger::info("SDP offer_nvst {}", line);
+                            }
+#endif
                         }
 #endif
                         if (settings_.debug_diagnostics) {
@@ -856,8 +904,18 @@ void WebRtcSession::handle_signaling_message(const std::string& msg) {
                         const char* answer_sdp = peer_connection_create_answer(pc_);
                         if (answer_sdp) {
                             AppendSdpSummary("LIBPEER RAW ANSWER SDP", answer_sdp);
+                            // Lost packets come back as RTX when the server offers it
+                            // (it sends them that way even when the answer omits it).
+                            const int rtx_pt = FindOfferRtxPayloadType(SplitSdpLines(offer_sdp), selected_h264_pt);
+                            peer_connection_set_video_rtx_payload_type(
+                                pc_, static_cast<uint8_t>(rtx_pt), static_cast<uint8_t>(selected_h264_pt));
+                            AppendStreamLog("SDP video_rtx pt=" + std::to_string(rtx_pt) +
+                                            " apt=" + std::to_string(selected_h264_pt));
+#if defined(__ANDROID__)
+                            brls::Logger::info("SDP video_rtx pt={} apt={}", rtx_pt, selected_h264_pt);
+#endif
                             std::string adapted_answer_sdp = AdaptAnswerSdpToOffer(
-                                answer_sdp, offer_sdp, settings_, video_codec_, selected_h264_pt);
+                                answer_sdp, offer_sdp, settings_, video_codec_, selected_h264_pt, rtx_pt);
                             if (settings_.microphone_enabled) {
                                 AppendStreamLog("MIC offer_media " + nxnow::webrtc::DescribeOfferMedia(offer_sdp));
                                 const nxnow::webrtc::MicrophoneOffer microphone =

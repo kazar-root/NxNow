@@ -29,7 +29,7 @@ project(NxNow LANGUAGES C CXX)
 set(NXNOW_PATH_MAP_FROM "${CMAKE_SOURCE_DIR}")
 include("${CMAKE_SOURCE_DIR}/cmake/nxnow-path-map.cmake")
 
-set(NXNOW_VERSION "0.2.6" CACHE STRING "NxNow application version")
+set(NXNOW_VERSION "0.2.7" CACHE STRING "NxNow application version")
 if (NOT NXNOW_VERSION MATCHES "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$")
     message(FATAL_ERROR "NXNOW_VERSION must use major.minor or major.minor.patch format")
 endif ()
@@ -96,6 +96,17 @@ add_subdirectory(extern/libpeer)
 # The voice is sent in 10 ms Opus packets: libpeer advances the RTP
 # timestamp of its audio sender by this duration. NxNow sent no audio before.
 target_compile_definitions(peer PRIVATE CONFIG_AUDIO_DURATION=10)
+# Lost video packets, as on phones (cmake/mobile.cmake): the GeForce NOW
+# clients' request policy and 52 ms wait, room for a picture plus a
+# retransmission, an SRTP replay window as deep, and a larger socket buffer
+# where the system allows it.
+target_compile_definitions(peer PRIVATE
+    PEER_VIDEO_NACK_TRACKER=1
+    RTP_REORDER_MAX_HOLD_MS=52
+    RTP_REORDER_WINDOW=1024
+    RTP_REORDER_MAX_HOLD_PACKETS=768
+    PEER_SRTP_REPLAY_WINDOW=2048
+    PEER_LARGE_UDP_RECEIVE_BUFFER=1)
 
 target_include_directories(borealis SYSTEM AFTER PUBLIC ${DEVKITPRO}/portlibs/switch/include)
 

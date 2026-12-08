@@ -20,6 +20,9 @@
 #include "peer_connection.h"
 #include "peer.h"
 #include "stream/ffmpeg/FFmpegVideoDecoder.hpp"
+#if defined(__ANDROID__)
+#include "stream/android/MediaCodecVideo.hpp"
+#endif
 #include "stream/IVideoRenderer.hpp"
 #if defined(__SWITCH2__)
 #include "stream/vulkan/VulkanVideoRenderer.hpp"
@@ -105,6 +108,11 @@ public:
     int negotiated_stream_width() const { return settings_.width; }
     int negotiated_stream_height() const { return settings_.height; }
     void draw(NVGcontext* vg, int width, int height, AVFrame* frame, uint64_t generation);
+#if defined(__ANDROID__)
+    // MediaCodec pictures, drawn without a copy. False while software
+    // decoding draws through draw() instead, or before the first picture.
+    bool draw_android_video();
+#endif
 
     // Callbacks from libpeer
     void on_ice_candidate(const std::string& sdp);
@@ -148,7 +156,20 @@ private:
     bool answer_sent_ = false;
     std::unique_ptr<SignalingClient> signaling_client_;
     struct PeerConnection* pc_ = nullptr;
+#if defined(__ANDROID__)
+    // Declared before decoder_: MediaCodec stops before its picture queue goes.
+    std::unique_ptr<nxnow::android::VideoSurface> android_surface_;
+#endif
     std::unique_ptr<FFmpegVideoDecoder> decoder_;
+    // Pictures already counted from decoder_ (decoder thread only).
+    uint64_t decoder_frames_seen_ = 0;
+#if defined(__ANDROID__)
+    // MediaCodec draws the pictures (read by the interface thread).
+    std::atomic<bool> android_hw_active_ {false};
+    std::atomic<bool> mediacodec_fallback_used_ {false};
+    int mediacodec_units_ = 0;
+    bool mediacodec_idr_seen_ = false;
+#endif
     std::unique_ptr<IVideoRenderer> renderer_;
     std::atomic<int> rendered_video_width_ {0};
     std::atomic<int> rendered_video_height_ {0};
@@ -302,6 +323,11 @@ private:
     void schedule_manual_media_candidates(const std::string& offer_sdp, const std::string& nvst_sdp);
     void maybe_add_manual_media_candidate();
     void maybe_log_stream_diagnostics();
+#if defined(__ANDROID__)
+    void log_android_summary();
+    std::chrono::steady_clock::time_point android_summary_at_ {};
+    VideoPerformanceCounters android_summary_video_ {};
+#endif
     void maybe_open_datachannel();
     void reset_input_channel_for_retry(const char* reason);
     void note_input_send_result(int sent, const char* label);

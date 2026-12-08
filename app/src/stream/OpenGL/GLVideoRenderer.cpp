@@ -360,6 +360,9 @@ void GLVideoRenderer::releaseGlResources() {
     m_attrib_logged = false;
     m_textures_created = false;
     currentFrameTypePlanesNum = 0;
+#if defined(PLATFORM_IOS)
+    m_shared_pictures = false;
+#endif
 }
 
 void GLVideoRenderer::initialize(AVFrame* frame) {
@@ -392,6 +395,9 @@ void GLVideoRenderer::initialize(AVFrame* frame) {
                    use_gl_core ? &fragment_three_planes_shader_string_core
                                : &fragment_three_planes_shader_string, nullptr);
             break;
+#if defined(PLATFORM_IOS)
+        case AV_PIX_FMT_VIDEOTOOLBOX:
+#endif
         case AV_PIX_FMT_NV12:
             currentFrameTypePlanesNum = 2;
             currentPlanes = nv12Planes;
@@ -442,6 +448,9 @@ void GLVideoRenderer::initialize(AVFrame* frame) {
 
     glDeleteShader(vert);
     glDeleteShader(frag);
+#if defined(PLATFORM_IOS)
+    m_shared_pictures = frame->format == AV_PIX_FMT_VIDEOTOOLBOX;
+#endif
 
     glGenBuffers(1, &m_vbo);
     glGenVertexArrays(1, &m_vao);
@@ -540,7 +549,19 @@ void GLVideoRenderer::checkAndUpdateScale(int width, int height,
         render_diag_log("gl_attrib missing position=%d err=0x%x", positionLocation, gl_drain_error());
     }
 
-    if (size_changed || !m_textures_created) {
+#if defined(PLATFORM_IOS)
+    if (m_shared_pictures && (size_changed || !m_textures_created)) {
+        // VideoToolbox's textures come with each picture: nothing to make.
+        for (int i = 0; i < currentFrameTypePlanesNum; i++) {
+            textureWidth[i] = m_frame_width / currentPlanes[i][1];
+            textureHeight[i] = m_frame_height / currentPlanes[i][2];
+            glUniform1i(m_texture_uniform[i], i);
+        }
+        m_uploaded_generation = 0;
+        m_textures_created = true;
+    }
+#endif
+    if (!sharedPictures() && (size_changed || !m_textures_created)) {
         for (int i = 0; i < currentFrameTypePlanesNum; i++) {
             if (m_texture_id[i]) {
                 glDeleteTextures(1, &m_texture_id[i]);
@@ -645,7 +666,25 @@ void GLVideoRenderer::drawLatest(NVGcontext* vg, int width, int height,
     glClear(GL_COLOR_BUFFER_BIT);
 
     const bool upload_frame = generation != 0 && generation != m_uploaded_generation;
-    for (int i = 0; i < currentFrameTypePlanesNum; i++) {
+    bool has_picture = true;
+#if defined(PLATFORM_IOS)
+    if (m_shared_pictures) {
+        // A picture that cannot be shared turns sharing off: the next ones
+        // arrive copied to memory and the renderer rebuilds for them.
+        if (upload_frame) {
+            glActiveTexture(GL_TEXTURE0);
+            if (m_ios_pictures.Wrap(frame->data[3]))
+                m_unique_frame_count++;
+            m_uploaded_generation = generation;
+        }
+        for (int i = 0; i < currentFrameTypePlanesNum; i++) {
+            glActiveTexture(GL_TEXTURE0 + i);
+            glBindTexture(GL_TEXTURE_2D, m_ios_pictures.Plane(i));
+            has_picture = has_picture && m_ios_pictures.Plane(i) != 0;
+        }
+    }
+#endif
+    for (int i = 0; !sharedPictures() && i < currentFrameTypePlanesNum; i++) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, m_texture_id[i]);
         if (upload_frame) {
@@ -661,14 +700,15 @@ void GLVideoRenderer::drawLatest(NVGcontext* vg, int width, int height,
         }
     }
     glActiveTexture(GL_TEXTURE0);
-    if (upload_frame) {
+    if (upload_frame && !sharedPictures()) {
         m_uploaded_generation = generation;
         m_unique_frame_count++;
     }
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    if (has_picture)
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     m_rendered_frame_count++;
     if (!m_first_draw_logged) {
         m_first_draw_logged = true;
@@ -699,6 +739,12 @@ void GLVideoRenderer::drawLatest(NVGcontext* vg, int width, int height,
                         draw_error);
     }
 
+#if defined(PLATFORM_IOS)
+    if (m_shared_pictures) {
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+#endif
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);

@@ -9,8 +9,11 @@ with libromfs. The CMake entry points are `cmake/mobile-toolchain.cmake` and
 - On iPhone and iPad, FFmpeg 8.0.4 decodes through VideoToolbox: AV1, H.265 or
   H.264, as the **Video codec** setting and the device's video chip allow
   (`app/src/stream/video_codec_choice.hpp`). H.264 can also be decoded in
-  software, as a last resort.
-- On Android, FFmpeg 7.1.2 decodes H.264 in software.
+  software, as a last resort. `GLVideoRenderer` reads VideoToolbox's pictures
+  without a copy (`app/src/platform/ios_video_textures.*`).
+- On Android, MediaCodec decodes H.264 on the video chip and its pictures are
+  drawn without a copy (`app/src/stream/android/MediaCodecVideo.*`). FFmpeg
+  7.1.2 decodes in software when the chip shows no picture.
 
 The touch controller (`app/src/input/touch_gamepad.*`, `touch_pad_paint.hpp`)
 comes from LunaONE under GPL-3.0-only, so these builds are distributed under

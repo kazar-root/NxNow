@@ -76,11 +76,26 @@ struct StreamShortcutDecision
 class StreamShortcutChord
 {
   public:
+    // Phones, tablets and TVs: View and Menu (Select and Start) held this
+    // long also end the session, for controllers without triggers to add.
+    void SetExitHoldMs(std::int64_t hold_ms) { exit_hold_ms_ = hold_ms; }
+
     StreamShortcutDecision Update(bool minus, bool plus, bool zl, bool zr,
                                   bool allow_stats, std::int64_t now_ms)
     {
+        if (minus && plus)
+        {
+            if (both_since_ms_ < 0)
+                both_since_ms_ = now_ms;
+        }
+        else
+        {
+            both_since_ms_ = -1;
+        }
+        const bool held_long = exit_hold_ms_ > 0 && both_since_ms_ >= 0 &&
+                               now_ms - both_since_ms_ >= exit_hold_ms_;
         // Exit always wins, including when a keyboard or diagnostics owns input.
-        if (minus && plus && zl && zr)
+        if ((minus && plus && zl && zr) || held_long)
         {
             const bool fire = !exit_latched_;
             exit_latched_ = true;
@@ -133,6 +148,8 @@ class StreamShortcutChord
     bool stats_armed_ = false;
     bool exit_latched_ = false;
     bool draining_ = false;
+    std::int64_t exit_hold_ms_ = 0;
+    std::int64_t both_since_ms_ = -1;
 };
 
 } // namespace nxnow::input

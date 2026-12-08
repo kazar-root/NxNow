@@ -114,6 +114,7 @@ struct MicrophoneCapture::Impl {
     std::vector<int16_t> capture;
 #endif
     bool device_open = false;
+    bool permission_refused = false;
     int channels = 2;
     std::vector<int16_t> pending;
 
@@ -219,8 +220,15 @@ struct MicrophoneCapture::Impl {
         const SDL_AudioSpec spec {SDL_AUDIO_S16, 1, kSampleRate};
         stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_RECORDING, &spec, nullptr, nullptr);
         if (!stream) {
+            const std::string error = SDL_GetError();
             if (log_failure)
-                log(std::string("open_failed error=") + SDL_GetError() + " inputs=" + ListInputDevices());
+                log("open_failed error=" + error + " inputs=" + ListInputDevices());
+            // Android: the player refused the microphone. Asking again every
+            // few seconds would bring the question back: not this session.
+            if (error.find("RECORD_AUDIO") != std::string::npos) {
+                log("permission_refused retries=off");
+                permission_refused = true;
+            }
             return false;
         }
         if (!SDL_ResumeAudioStreamDevice(stream)) {
@@ -320,6 +328,8 @@ struct MicrophoneCapture::Impl {
                 // Only the first failure is logged: the player may plug the
                 // headset in later, and NxNow keeps trying every 3 seconds.
                 if (!open_device(log_failure)) {
+                    if (permission_refused)
+                        break;
                     log_failure = false;
                     next_open = now + kRetryDelay;
                     continue;
