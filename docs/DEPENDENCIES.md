@@ -10,7 +10,7 @@ Le fichier `CMakeLists.txt` décrit les cibles et options effectivement utilisé
 Les bibliothèques statiques de `extern/ffmpeg` annoncent la version
 `N-117227-ge932809b8f`, avec `--enable-gpl` et le backend `nvtegra` pour Horizon.
 Sources du fork : https://github.com/averne/FFmpeg/tree/e932809b8f
-Une archive de ce commit accompagne chaque release qui contient les NRO, dont v0.2.6 (v0.2g) et v0.2.7 (v0.2h).
+Une archive de ce commit accompagne chaque release qui contient les NRO, dont v0.2.6 (v0.2g), v0.2.7 (v0.2h) et v0.2.8 (v0.2i).
 Consulter `licenses/FFmpeg-LICENSE.md`, `licenses/FFmpeg-GPL-2.0.txt` et les notices du fork.
 
 La configuration extraite de la bibliothèque est conservée dans `ffmpeg-configure.txt`.
@@ -29,7 +29,8 @@ Les licences des polices, Material Icons et des composants du raccourci HOME fig
 
 Le code de l'application reste sous MIT. Le NRO combiné avec ce FFmpeg est distribué
 avec GPL-3.0 et les notices des composants ; la licence MIT d'origine est conservée.
-Les sources de NxNow correspondant aux NRO v0.2h sont celles du tag `v0.2.7` de ce dépôt.
+Les sources de NxNow correspondant aux NRO v0.2i sont celles du tag `v0.2.8` de ce dépôt
+(v0.2h : tag `v0.2.7`).
 Les NRO v0.2f viennent du tag `v0.2.5` ; la release v0.2g (tag `v0.2.6`) les reprenait sans changement.
 
 ## Version Switch 2
@@ -86,6 +87,7 @@ décode en logiciel si la puce ne montre pas d'image. Les sources des bibliothè
 | libromfs | Ressources intégrées | MIT (`licenses/libromfs-MIT.txt`) | `extern/borealis/library/lib/extern/libromfs/` |
 | Certificats Mozilla (`cacert-2026-12-03.pem`) | Racines TLS | MPL-2.0 | https://curl.se/ca/cacert.pem |
 | Manette tactile de LunaONE | Manette à l'écran | GPL-3.0-only | `app/src/input/touch_gamepad.*`, `touch_pad_paint.hpp` |
+| Clavier violet de LunaONE (toutes les versions) | Clavier dans le jeu | GPL-3.0-only | `app/src/input/game_keyboard.*` |
 
 L'IPA est publiée sans signature : AltStore ou Sideloadly la signent avec l'identifiant Apple
 du joueur. L'APK est signé avec la clé de publication NxNow, qui n'est jamais publiée :

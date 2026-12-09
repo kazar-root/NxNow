@@ -3,9 +3,6 @@
 #include "nte_autologin_log.hpp"
 #include "stream_diagnostics.hpp"
 #include "localization.hpp"
-#ifdef NXNOW_MOBILE
-#include "platform/mobile_platform.hpp"
-#endif
 
 #include <algorithm>
 #include <chrono>
@@ -15,10 +12,6 @@ int16_t StreamView::ClampMouseDelta(float value)
 {
     return static_cast<int16_t>(std::clamp<long>(std::lround(value), -32768L, 32767L));
 }
-
-#ifdef __SWITCH__
-StreamView* StreamView::active_keyboard_view_ = nullptr;
-#endif
 
 void StreamView::SendKeyboardCharacter(char character) {
     if (!session_)
@@ -276,12 +269,6 @@ bool StreamView::HandleKeyboardText(const char* text) {
     if (!nxnow::input::IsLayoutTextSupported(updated, keyboard_layout_) ||
         !pending_keyboard_->AppendEdit(keyboard_text_, updated, keyboard_layout_))
     {
-#ifdef __SWITCH__
-        swkbdInlineSetInputText(&inline_keyboard_, keyboard_text_.c_str());
-        std::vector<char32_t> previous;
-        nxnow::input::DecodeRemoteText(keyboard_text_, keyboard_layout_, previous);
-        swkbdInlineSetCursorPos(&inline_keyboard_, static_cast<s32>(previous.size()));
-#endif
         brls::Application::notify(nxnow::Tr(nxnow::input::IsLayoutTextSupported(updated, keyboard_layout_)
             ? "Keyboard buffer full. Wait for the game to connect."
             : "Some characters are not supported by the remote keyboard"));
@@ -305,76 +292,17 @@ void StreamView::OpenWowChatKeyboard(const brls::ControllerState& state)
 }
 
 void StreamView::OpenInlineKeyboard(const brls::ControllerState& state) {
-#ifdef __SWITCH__
     if (keyboard_visible_ || !session_)
         return;
-
-    if (!keyboard_launched_) {
-        Result rc = swkbdInlineCreate(&inline_keyboard_);
-        if (R_FAILED(rc)) {
-            if (session_)
-                session_->record_ui_event("keyboard create failed rc=" + std::to_string(rc));
-            brls::Application::notify(nxnow::Tr("Unable to create the on-screen keyboard"));
-            return;
-        }
-
-        rc = swkbdInlineLaunchForLibraryApplet(
-            &inline_keyboard_, static_cast<u8>(SwkbdInlineMode_AppletDisplay), 1);
-        if (R_FAILED(rc)) {
-            swkbdInlineClose(&inline_keyboard_);
-            if (session_)
-                session_->record_ui_event("keyboard launch failed rc=" + std::to_string(rc));
-            brls::Application::notify(nxnow::Tr("Unable to launch the on-screen keyboard"));
-            return;
-        }
-
-        keyboard_launched_ = true;
-        active_keyboard_view_ = this;
-        swkbdInlineSetChangedStringCallback(&inline_keyboard_, KeyboardChangedCallback);
-        swkbdInlineSetDecidedEnterCallback(&inline_keyboard_, KeyboardEnterCallback);
-        swkbdInlineSetDecidedCancelCallback(&inline_keyboard_, KeyboardCancelCallback);
-        swkbdInlineSetAlphaEnabledInInputMode(&inline_keyboard_, true);
-        swkbdInlineSetKeytopBgAlpha(&inline_keyboard_, 0.72f);
-        swkbdInlineSetFooterBgAlpha(&inline_keyboard_, 0.62f);
-        swkbdInlineSetKeytopAsFloating(&inline_keyboard_, true);
-        swkbdInlineSetFooterScalable(&inline_keyboard_, true);
-        swkbdInlineSetTouchFlag(&inline_keyboard_, true);
-        swkbdInlineSetDirectionalButtonAssignFlag(&inline_keyboard_, true);
-    }
-
-    keyboard_text_.clear();
-    swkbdInlineSetInputText(&inline_keyboard_, "");
-    swkbdInlineSetCursorPos(&inline_keyboard_, 0);
-    SwkbdAppearArg appear {};
-    swkbdInlineMakeAppearArg(&appear, SwkbdType_Latin);
-    // Credentials must not be learned by the system keyboard dictionary.
-    appear.dicFlag = 0;
-    swkbdInlineAppearArgSetStringLenMax(&appear, 500);
-    swkbdInlineAppearArgSetOkButtonText(&appear, nxnow::Tr("Enter").c_str());
-    swkbdInlineAppear(&inline_keyboard_, &appear);
-    keyboard_visible_ = true;
-    keyboard_chat_mode_ = false;
-    ReleaseRemoteMouseButton();
-    ReleasePhysicalInputs();
-    (void)state;
-    virtual_keyboard_capture_.Begin(std::chrono::steady_clock::now());
-    keyboard_neutralization_.Reset();
-    SetKeyboardUiBlocked(true);
-    nxnow::SetSensitiveInputLoggingSuppressed(true);
-    UpdateGameplayInputCapture(true, std::chrono::steady_clock::now());
-    session_->record_ui_event("keyboard opened");
-#elif defined(NXNOW_MOBILE)
+#if defined(NXNOW_MOBILE)
     // Turned off in Settings › Advanced options › Virtual keyboard.
-    if (keyboard_visible_ || !session_ || !virtual_keyboard_enabled_)
+    if (!virtual_keyboard_enabled_)
         return;
-    if (!nxnow::mobile::StartTextInput()) {
-        session_->record_ui_event("keyboard launch failed");
-        brls::Application::notify(nxnow::Tr("Unable to launch the on-screen keyboard"));
-        return;
-    }
+#endif
+    // The purple keyboard of LunaONE, for the controller and the fingers.
+    ShowGameKeyboard();
     keyboard_text_.clear();
     keyboard_visible_ = true;
-    mobile_keyboard_shown_ = false;
     keyboard_chat_mode_ = false;
     ReleaseRemoteMouseButton();
     ReleasePhysicalInputs();
@@ -385,13 +313,9 @@ void StreamView::OpenInlineKeyboard(const brls::ControllerState& state) {
     nxnow::SetSensitiveInputLoggingSuppressed(true);
     UpdateGameplayInputCapture(true, std::chrono::steady_clock::now());
     session_->record_ui_event("keyboard opened");
-#else
-    (void)state;
-#endif
 }
 
 void StreamView::HideInlineKeyboard(bool send_enter) {
-#if defined(__SWITCH__) || defined(NXNOW_MOBILE)
     if (!keyboard_visible_)
         return;
     if (send_enter)
@@ -399,73 +323,21 @@ void StreamView::HideInlineKeyboard(bool send_enter) {
     else if (keyboard_chat_mode_)
         SendKeyboardStroke(nxnow::input::MapKeyboardShortcut(nxnow::input::KeyboardShortcut::Escape));
     keyboard_chat_mode_ = false;
-#ifdef __SWITCH__
-    swkbdInlineDisappear(&inline_keyboard_);
-#else
-    nxnow::mobile::StopTextInput();
-#endif
+    game_keyboard_.Close();
+    SaveGameKeyboardLook();
     keyboard_visible_ = false;
     virtual_keyboard_capture_.Quiet(std::chrono::steady_clock::now());
     std::fill(keyboard_text_.begin(), keyboard_text_.end(), '\0');
     keyboard_text_.clear();
-#ifdef __SWITCH__
-    swkbdInlineSetInputText(&inline_keyboard_, "");
-    swkbdInlineSetCursorPos(&inline_keyboard_, 0);
-#endif
     nxnow::SetSensitiveInputLoggingSuppressed(nte_stage_ != NteAutoLoginStage::Idle);
     suppress_b_until_release_ = true;
     keyboard_release_guard_ = true;
     ReleasePhysicalInputs();
     if (session_)
         session_->record_ui_event(send_enter ? "keyboard submitted" : "keyboard closed");
-#else
-    (void)send_enter;
-#endif
 }
 
 void StreamView::UpdateInlineKeyboard() {
-#ifdef __SWITCH__
-    if (!keyboard_launched_)
-        return;
-    if (keyboard_visible_ && (!session_ ||
-        stream_end_reason_ != nxnow::StreamEndReason::None))
+    if (keyboard_visible_ && (!session_ || stream_end_reason_ != nxnow::StreamEndReason::None))
         HideInlineKeyboard(false);
-    SwkbdState state = SwkbdState_Inactive;
-    const Result rc = swkbdInlineUpdate(&inline_keyboard_, &state);
-    if (R_FAILED(rc) && session_)
-        session_->record_ui_event("keyboard update failed rc=" + std::to_string(rc));
-#elif defined(NXNOW_MOBILE)
-    if (!keyboard_visible_)
-        return;
-    if (!session_ || stream_end_reason_ != nxnow::StreamEndReason::None) {
-        HideInlineKeyboard(false);
-        return;
-    }
-    // Closed from the system: Android's Back, the iPad's hide-keyboard key.
-    const bool shown = nxnow::mobile::ScreenKeyboardShown();
-    if (shown)
-        mobile_keyboard_shown_ = true;
-    if (!nxnow::mobile::TextInputActive() || (mobile_keyboard_shown_ && !shown))
-        HideInlineKeyboard(false);
-#endif
 }
-
-#ifdef __SWITCH__
-void StreamView::KeyboardChangedCallback(const char* text, SwkbdChangedStringArg*) {
-    if (active_keyboard_view_)
-        active_keyboard_view_->HandleKeyboardText(text);
-}
-
-void StreamView::KeyboardEnterCallback(const char* text, SwkbdDecidedEnterArg*) {
-    if (!active_keyboard_view_ || !active_keyboard_view_->keyboard_visible_)
-        return;
-    if (active_keyboard_view_->HandleKeyboardText(text))
-        active_keyboard_view_->HideInlineKeyboard(true);
-}
-
-void StreamView::KeyboardCancelCallback() {
-    if (!active_keyboard_view_)
-        return;
-    active_keyboard_view_->HideInlineKeyboard(false);
-}
-#endif

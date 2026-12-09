@@ -33,8 +33,9 @@ inline bool IsWorldOfWarcraft(std::string_view title)
 
 inline std::string ControllerLayoutForGame(std::string_view title, std::string_view selected)
 {
-    // WoW uses the requested positional mapping: A/B and X/Y cross once at
-    // the Switch-to-XInput boundary. Other games retain the user's choice.
-    return IsWorldOfWarcraft(title) ? "Xbox" : std::string(selected);
+    // The player's choice (Button mapping, or Swap A/B and X/Y) applies to
+    // every game, WoW included: it depends on the controller in hand.
+    (void)title;
+    return std::string(selected);
 }
 } // namespace nxnow::input

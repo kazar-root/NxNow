@@ -150,6 +150,10 @@ StreamSettings Sanitize(StreamSettings settings)
     settings.touch_opacity = std::clamp(settings.touch_opacity, 5, 100);
     settings.touch_toggle_opacity = std::clamp(settings.touch_toggle_opacity, 0, 100);
     settings.keyboard_button_opacity = std::clamp(settings.keyboard_button_opacity, 0, 100);
+    settings.virtual_keyboard_size = std::clamp(settings.virtual_keyboard_size, 40, 100);
+    settings.virtual_keyboard_opacity = std::clamp(settings.virtual_keyboard_opacity, 20, 100);
+    settings.virtual_keyboard_x = std::clamp(settings.virtual_keyboard_x, 0, 100);
+    settings.virtual_keyboard_y = std::clamp(settings.virtual_keyboard_y, 0, 100);
     // The editor writes letters, digits and = , ; - only.
     if (settings.touch_layout.size() > 4096 ||
         !std::all_of(settings.touch_layout.begin(), settings.touch_layout.end(), [](char c) {
@@ -374,6 +378,11 @@ StreamSettings LoadStreamSettings()
     settings.touch_toggle_opacity = JsonInt(root.get(), "touch_toggle_opacity", settings.touch_toggle_opacity);
     settings.keyboard_button_opacity = JsonInt(
         root.get(), "keyboard_button_opacity", settings.keyboard_button_opacity);
+    settings.virtual_keyboard_size = JsonInt(root.get(), "virtual_keyboard_size", settings.virtual_keyboard_size);
+    settings.virtual_keyboard_opacity = JsonInt(
+        root.get(), "virtual_keyboard_opacity", settings.virtual_keyboard_opacity);
+    settings.virtual_keyboard_x = JsonInt(root.get(), "virtual_keyboard_x", settings.virtual_keyboard_x);
+    settings.virtual_keyboard_y = JsonInt(root.get(), "virtual_keyboard_y", settings.virtual_keyboard_y);
     settings.touch_layout = JsonField(root.get(), "touch_layout", settings.touch_layout);
     return Sanitize(settings);
 }
@@ -438,6 +447,10 @@ bool SaveStreamSettings(const StreamSettings& settings)
     json_object_set_new(root.get(), "touch_opacity", json_integer(clean.touch_opacity));
     json_object_set_new(root.get(), "touch_toggle_opacity", json_integer(clean.touch_toggle_opacity));
     json_object_set_new(root.get(), "keyboard_button_opacity", json_integer(clean.keyboard_button_opacity));
+    json_object_set_new(root.get(), "virtual_keyboard_size", json_integer(clean.virtual_keyboard_size));
+    json_object_set_new(root.get(), "virtual_keyboard_opacity", json_integer(clean.virtual_keyboard_opacity));
+    json_object_set_new(root.get(), "virtual_keyboard_x", json_integer(clean.virtual_keyboard_x));
+    json_object_set_new(root.get(), "virtual_keyboard_y", json_integer(clean.virtual_keyboard_y));
     json_object_set_new(root.get(), "touch_layout", json_string(clean.touch_layout.c_str()));
 
     char* dump = json_dumps(root.get(), JSON_INDENT(2));

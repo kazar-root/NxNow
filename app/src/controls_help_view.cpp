@@ -41,9 +41,9 @@ ControlsHelpView::ControlsHelpView() : brls::Box(brls::Axis::COLUMN)
     paragraph("Library: Menu", "Menu opens the main menu. Left/right select a cover within this page of ten games. Previous/Next or LB/RB change page. Down reaches Play. Up reaches the toolbar. Search finds titles across your library.");
     paragraph("Stats: View + Menu", "Press both buttons together, then release to show or hide FPS, bitrate, latency and battery level.");
     paragraph("Quit: hold View + Menu", "Hold both buttons for 4 seconds (1.5 seconds on the touch controller) to stop the session and return to NxNow. View + Menu + LT + RT together stop it at once.");
-    paragraph("Keyboard: R3 + RT", "Press RT and the right stick click in either order, then release both to open the keyboard in any game or loading screen. Menu sends Enter; B closes.");
-    paragraph("WoW chat: RT + R3", "Press RT and the right stick click, then release both. The chat and keyboard open. Menu sends your message; B cancels.");
-    paragraph("World of Warcraft: A/B and X/Y", "A/B and X/Y are automatically swapped only in World of Warcraft to play with Blizzard's official controller module. Other games keep the mapping selected in Settings.");
+    paragraph("Keyboard: R3 + RT", "Press RT and the right stick click in either order, then release both to open the keyboard in any game or loading screen. The D-pad or the left stick moves; A types, B deletes, X adds a space, Y switches capitals, L3 shows the symbols, Menu sends Enter and View closes. LB and RB change its opacity, LT and RT its size. On a touchscreen, tap the keys, or ABC to open and close it; hold its line of text or its edge for 3 seconds to move it anywhere.");
+    paragraph("WoW chat: RT + R3", "Press RT and the right stick click, then release both. The chat and keyboard open. Menu sends your message; View cancels.");
+    paragraph("World of Warcraft: A/B and X/Y", "Swap A/B and X/Y, in Settings, applies to every game, World of Warcraft included.");
     paragraph("Mouse: L3 + R3", "L3 + R3 toggles mouse/gamepad in every game. Left stick moves the pointer; RT left-clicks, LT right-clicks. D-pad sends keyboard arrows; View sends Escape. Adjust pointer speed in Settings.");
     paragraph("Skip intro: hold Menu for 1 second", "Send Escape to skip an intro. Confirm inside the game if requested.");
     paragraph("Keyboard and mouse", "Connect a USB or Bluetooth keyboard and mouse. They work in every game, regardless of its store.");
@@ -51,9 +51,9 @@ ControlsHelpView::ControlsHelpView() : brls::Box(brls::Axis::COLUMN)
     paragraph("Library: +", "Plus opens the main menu. Left/right select a cover within this page of ten games. Previous/Next or L/R change page. Down reaches Play. Up reaches the toolbar. Search finds titles across your library.");
     paragraph("Stats: + and -", "Press both buttons together, then release to show or hide FPS, bitrate, latency and battery level.");
     paragraph("Home: + and - and ZL and ZR", "Press the four buttons together to stop the session and return to NxNow.");
-    paragraph("Keyboard: R3 + ZR", "Press ZR and the right stick click in either order, then release both to open the keyboard in any game or loading screen. Plus sends Enter; B closes.");
-    paragraph("WoW chat: ZR + R3", "Press ZR and the right stick click, then release both. The chat and keyboard open. Plus sends your message; B cancels.");
-    paragraph("World of Warcraft: A/B and X/Y", "A/B and X/Y are automatically swapped only in World of Warcraft to play with Blizzard's official controller module. Other games keep the mapping selected in Settings.");
+    paragraph("Keyboard: R3 + ZR", "Press ZR and the right stick click in either order, then release both to open the keyboard in any game or loading screen. The D-pad or the left stick moves; A types, B deletes, X adds a space, Y switches capitals, L3 shows the symbols, Plus sends Enter and Minus closes. L and R change its opacity, ZL and ZR its size. In handheld mode, tap the keys; hold its line of text or its edge for 3 seconds to move it anywhere.");
+    paragraph("WoW chat: ZR + R3", "Press ZR and the right stick click, then release both. The chat and keyboard open. Plus sends your message; Minus cancels.");
+    paragraph("World of Warcraft: A/B and X/Y", "Swap A/B and X/Y, in Settings, applies to every game, World of Warcraft included.");
     paragraph("Mouse: L3 + R3", "L3 + R3 toggles mouse/gamepad in every game. Left stick moves the pointer; ZR left-clicks, ZL right-clicks. D-pad sends keyboard arrows; Minus sends Escape. Adjust pointer speed in Settings.");
     paragraph("Skip intro: hold + for 1 second", "Send Escape to skip an intro. Confirm inside the game if requested.");
     paragraph("USB keyboard and mouse", "Connect compatible USB devices to the Switch dock or USB adapter. Keyboard and mouse input is available in every game, regardless of its store.");

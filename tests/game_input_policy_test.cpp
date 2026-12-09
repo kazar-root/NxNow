@@ -15,16 +15,9 @@ int main()
              "World of Warcraft®: The War Within", "WoW", "WOW Classic", "wow-retail"})
     {
         assert(IsWorldOfWarcraft(title));
-        // Both saved layouts converge on exactly one swap for the requested
-        // WoW behavior, including simultaneous face-button presses.
+        // The setting decides, as in every game, on every device.
         for (const auto* selected : {"Switch", "Xbox"})
-        {
-            const auto layout = ControllerLayoutForGame(title, selected);
-            for (int held = 0; held < 16; ++held)
-                assert(MapFaceButtons(layout, held & 1, held & 2, held & 4, held & 8) ==
-                    ((held & 1 ? kXboxButtonB : 0) | (held & 2 ? kXboxButtonA : 0) |
-                     (held & 4 ? kXboxButtonY : 0) | (held & 8 ? kXboxButtonX : 0)));
-        }
+            assert(ControllerLayoutForGame(title, selected) == selected);
     }
     for (const auto* title : {"Warcraft III", "Diablo IV", "Overwatch 2", "Wowhead", ""})
     {

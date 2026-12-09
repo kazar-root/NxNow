@@ -1,33 +1,22 @@
-# NxNow v0.2h — Smoother streaming on every device
+# NxNow v0.2i — The purple keyboard, everywhere
 
-**v0.2g and earlier versions have stream anomalies.** When a video packet was lost, NxNow never got it back: the picture froze or broke up until the next full image. On Google TV and Android, the processor also decoded the video, far too slowly for most TVs. v0.2h fixes both, on **Switch, Switch 2, iPhone, iPad, Android and Google TV**. **Please update every device.**
+A new keyboard on **Switch, Switch 2, iPhone, iPad, Android and Google TV**, and World of Warcraft now follows your button setting.
 
 ## What's new
 
 **On every device**
 
-- **Lost packets come back.** When a video packet is lost, the server sends it again on a separate repair stream. Previous versions did not read that stream, so every lost packet cost a frozen picture until the next full image. NxNow now puts these packets back in place.
-- **Fewer lost packets, especially on Wi-Fi.** The server now spreads each picture's packets over time instead of sending them in one burst, and the stream starts at a moderate bitrate, then climbs as far as your connection allows. NxNow asks again for missing packets the way the official apps do, and leaves more room for them to come back.
-- **Sharper picture in busy scenes.** The server is asked to spend its bits where they are most visible.
+- **The purple keyboard.** **ZR + R3** (**RT + R3** on other controllers) opens NxNow's own keyboard over the game. On Switch and Switch 2, it replaces the Switch keyboard. Move with the D-pad or the left stick. **A** types, **B** deletes, **X** adds a space, **Y** switches capitals and **L3** shows the symbols (@#&). **+** (**Menu**) sends Enter and **−** (**View**) closes it. In World of Warcraft, **ZR + R3** opens the chat with the keyboard: **+** sends your message and **−** cancels it.
+- **Your game's layout.** Only the characters your game's keyboard layout can type are shown, so an AZERTY game gets an AZERTY keyboard.
+- **Size and opacity in the game.** **L / R** (**LB / RB**) change its opacity and **ZL / ZR** (**LT / RT**) its size. They are also in **Settings › Advanced options › Virtual keyboard** and are kept for next time.
+- **Type with your fingers.** On a touchscreen, and on the Switch in handheld mode, a key types as soon as your finger lands on it. Hold the line of text or the keyboard's edge for **3 seconds** (a purple bar fills), then drag it anywhere: it stays there.
+- **World of Warcraft follows your setting.** A/B and X/Y are no longer swapped by force in WoW. **Button mapping** on Switch, and **Swap A/B and X/Y** on phones, tablets and TVs, now decide in every game, WoW included. The right choice depends on your controller.
 
-**On Google TV and Android**
+**On iPhone, iPad and Android phones and tablets**
 
-- **Hardware video decoding.** The TV's or phone's video chip now decodes the stream and shows each picture directly, without copies. If a chip cannot show the picture, NxNow switches back to the processor by itself.
-- **Steadier Wi-Fi.** During a game, NxNow asks Android to keep Wi-Fi at full speed, without power saving or background scans. On many TVs these cause bursts of lost packets.
-- **Faster recovery after a lost picture.** The video chip is no longer reset after each lost picture.
-- **No battery level on a TV.** The stats overlay shows it only on devices that have a battery.
-
-**On iPhone and iPad**
-
-- **Lighter video.** Decoded pictures now go straight to the screen instead of being copied through memory: less work for the device and a little less delay.
-
-**On phones, tablets and TVs**
-
-- **Quit a game with the controller.** Hold **View + Menu** (**Select + Start** on other controllers) for **4 seconds** to end the GeForce NOW session.
-- **Your microphone on a TV, phone or tablet.** With **Settings › Advanced options › Controls & audio › Microphone** on, a headset or USB microphone plugged into the device is used for voice chat, even if you plug it in during the game. If you refuse the microphone permission, NxNow stops asking until the next launch.
-- **No more Switch names.** The setting is now **Swap A/B and X/Y**, and help screens and overlays name the buttons of your controller (**View**, **Menu**, **RT**…).
-
-A wired connection (Ethernet) remains the best choice on a TV or a docked Switch: on Wi-Fi, the quality of your network still decides how many packets are lost.
+- **A nicer touch-controller editor.** Hold the controller button at the top of the screen: a purple window sets the size and opacity of each control with sliders and round − / + buttons, and the selected control is outlined in purple.
+- **The window stays put.** It no longer moves when you change the size. Hold it for 3 seconds to move it, and set its own size and opacity with the buttons around **This window**.
+- **The keyboard button's opacity setting is gone**: the keyboard has its own size and opacity instead.
 
 ## Installation / update
 
@@ -47,13 +36,13 @@ A wired connection (Ethernet) remains the best choice on a TV or a docked Switch
 
 1. Copy **NxNow-Android.apk** to the TV, for example with a USB drive and a file manager, or with an app such as *Send Files to TV* or *Downloader*.
 2. Open it and allow that app to install unknown apps when asked.
-3. Start NxNow from the home screen. It installs over v0.2g and keeps your account and settings.
+3. Start NxNow from the home screen. It installs over v0.2h and keeps your account and settings.
 
 **Android phones and tablets (Android 7.0 or later)**
 
 1. Download **NxNow-Android.apk** below on your phone or tablet.
 2. Open it, allow your browser or file app to install apps when Android asks, then tap **Install**. If Play Protect warns you, choose **Install anyway**.
-3. Your account and settings are kept when you install over v0.2g.
+3. Your account and settings are kept when you install over v0.2h.
 
 The same file holds the 64-bit and the 32-bit version: Android installs the right one.
 
@@ -61,11 +50,11 @@ The same file holds the 64-bit and the 32-bit version: Android installs the righ
 
 1. Download **NxNow-iOS.ipa** below.
 2. Install it with **AltStore** or **Sideloadly**, which sign it with your own Apple ID. With a free Apple ID, refresh it every 7 days.
-3. Your account and settings are kept when you install over v0.2g.
+3. Your account and settings are kept when you install over v0.2h.
 
-**Release name: v0.2h. The application identifies this release as 0.2.7 on every device.**
+**Release name: v0.2i. The application identifies this release as 0.2.8 on every device.**
 
-The matching application source is available from this release's source-code downloads (tag v0.2.7). The FFmpeg source archive of the Switch NROs is attached below; the FFmpeg sources of the iPhone, iPad and Android versions are in the source code (`third_party/mobile/`). The iPhone, iPad and Android versions include the touch controller of LunaONE and are distributed under GPL-3.0 (see NOTICE.md).
+The matching application source is available from this release's source-code downloads (tag v0.2.8). The FFmpeg source archive of the Switch NROs is attached below; the FFmpeg sources of the iPhone, iPad and Android versions are in the source code (`third_party/mobile/`). Every version now includes the purple keyboard of LunaONE, and the iPhone, iPad and Android versions its touch controller; all are distributed under GPL-3.0 (see NOTICE.md).
 
 Thank you for your feedback. Have fun!
 
@@ -76,8 +65,8 @@ Thank you for your feedback. Have fun!
 SHA-256:
 
 ```
-ed9064f734f06f7bdd0543d9af35cc2cf1a59f98fe1b75353a700e6163005b72  NxNow-iOS.ipa
-02f4c919a439cf8ae9681a2dae0c1155e8400ce7af4dec6c23fb26bdc7fd6751  NxNow-Android.apk
-17d349b781d6372992042ec639a4dc2d3e64788e5280706da28f9b12b0408e58  NxNow.nro
-f6c86d929e5adc3253cceca21dca56cc23d0fe852e6d7672be389584e9dddc9d  NxNow-Switch2.nro
+b9f95861f721bc1e57dda122b04bf38d0a3e9645bf8a5954abb0e83a0f0063c0  NxNow-iOS.ipa
+4803f8451b225c836ad74713fbe08b40c221624cf7c0635739c71d9407203bb3  NxNow-Android.apk
+28bff6b960dde7671ca327e30f2ba04e1cdaf91852ac62f34f9d4c2656311067  NxNow.nro
+21460b605f80f6974ba42eb066fc13455be67bd2aca63dc93fb33675922d6dcc  NxNow-Switch2.nro
 ```

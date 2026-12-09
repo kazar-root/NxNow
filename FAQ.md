@@ -8,10 +8,10 @@ When launching a game for the first time through Steam, EA (Electronic Arts), or
 
 NxNow provides two convenient ways to do this:
 
-**Option 1 – Nintendo Switch Virtual Keyboard**
+**Option 1 – NxNow's purple keyboard**
 
-- Press **ZR + R3** to open the virtual keyboard.
-- Enter your login credentials directly on your Nintendo Switch.
+- Press **ZR + R3** to open the keyboard over the game.
+- Move with the D-pad, type with **A**, then press **+** to send. In handheld mode, you can also tap the keys.
 
 **Option 2 – Mouse & Keyboard Mode**
 
@@ -31,7 +31,7 @@ The first time you launch a Battle.net game, Battle.net asks for your email, pas
 
 1. Press **L3 + R3** to switch to **Mouse & Keyboard Mode** (see the shortcuts table in the README).
 2. Move the cursor with the **left stick** and press **ZR** to click in the email field.
-3. Press **ZR + R3** to open the virtual keyboard, type your email, then confirm with the keyboard's **Enter** button.
+3. Press **ZR + R3** to open the keyboard, type your email, then press **+** (or the keyboard's **Send** key) to confirm.
 4. Do the same for your password and, if asked, your security code.
 5. Once you are signed in, press **L3 + R3** again to go back to **Controller Mode**.
 
@@ -45,7 +45,7 @@ In Controller Mode, the keyboard is still opened with **ZR + R3**. In World of W
 
 Absolutely!
 
-While playing, you can open the Nintendo Switch virtual keyboard at any time by pressing **ZR + R3**.
+While playing, you can open NxNow's purple keyboard at any time by pressing **ZR + R3**. **L / R** change its opacity and **ZL / ZR** its size, so you can keep an eye on the game while you type.
 
 This allows you to communicate with your teammates, participate in in-game chats, and type messages without leaving your gaming session.
 

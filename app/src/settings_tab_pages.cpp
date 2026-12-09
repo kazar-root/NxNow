@@ -121,6 +121,24 @@ void SettingsTab::BuildPreferencesPage()
     content_container_->addView(controls);
 #if defined(NXNOW_MOBILE)
     BuildTouchSections();
+#else
+    // The purple keyboard (R3 + ZR in a game).
+    auto* keyboard = MakeSection("Virtual keyboard");
+    keyboard->addView(MakeOptionRow("Keyboard size",
+        "The size of the purple keyboard over the game. Smaller, more of the game shows above it.",
+        [this] { return std::to_string(draft_settings_.virtual_keyboard_size) + " %"; },
+        [this](brls::View*) {
+            return ChoosePercent("Keyboard size", {40, 50, 60, 70, 80, 90, 100},
+                                 &StreamSettings::virtual_keyboard_size);
+        }));
+    keyboard->addView(MakeOptionRow("Keyboard opacity",
+        "How much of the game shows through the purple keyboard. The keys' letters stay readable.",
+        [this] { return std::to_string(draft_settings_.virtual_keyboard_opacity) + " %"; },
+        [this](brls::View*) {
+            return ChoosePercent("Keyboard opacity", {20, 30, 40, 50, 60, 70, 80, 90, 100},
+                                 &StreamSettings::virtual_keyboard_opacity);
+        }));
+    content_container_->addView(keyboard);
 #endif
 }
 
@@ -171,19 +189,26 @@ void SettingsTab::BuildTouchSections()
 
     auto* keyboard = MakeSection("Virtual keyboard");
     keyboard->addView(MakeOptionRow("Virtual keyboard",
-        "The keyboard of your phone or tablet, to type in games. The ABC button of the touch controller opens it, and so does RT + R3.",
+        "The purple keyboard, to type in games with a controller or your fingers. The ABC button of the touch controller opens it, and so does RT + R3. Hold its line of text or its edge for 3 seconds to move it.",
         [this] { return draft_settings_.virtual_keyboard ? "Enabled" : "Disabled"; },
         [this](brls::View*) { return ToggleOption(&StreamSettings::virtual_keyboard); }));
     keyboard->addView(MakeOptionRow("Keyboard button",
         "The ABC button beside the controller button. Hidden, RT + R3 still opens the keyboard.",
         [this] { return draft_settings_.keyboard_button ? "Shown" : "Hidden"; },
         [this](brls::View*) { return ToggleOption(&StreamSettings::keyboard_button); }));
-    keyboard->addView(MakeOptionRow("Keyboard button opacity",
-        "At 0 % the ABC button is out of sight but still answers a finger.",
-        [this] { return std::to_string(draft_settings_.keyboard_button_opacity) + " %"; },
+    keyboard->addView(MakeOptionRow("Keyboard size",
+        "The size of the purple keyboard over the game. Smaller, more of the game shows above it.",
+        [this] { return std::to_string(draft_settings_.virtual_keyboard_size) + " %"; },
         [this](brls::View*) {
-            return ChoosePercent("Keyboard button opacity", {0, 5, 10, 20, 40, 60, 80, 100},
-                                 &StreamSettings::keyboard_button_opacity);
+            return ChoosePercent("Keyboard size", {40, 50, 60, 70, 80, 90, 100},
+                                 &StreamSettings::virtual_keyboard_size);
+        }));
+    keyboard->addView(MakeOptionRow("Keyboard opacity",
+        "How much of the game shows through the purple keyboard. The keys' letters stay readable.",
+        [this] { return std::to_string(draft_settings_.virtual_keyboard_opacity) + " %"; },
+        [this](brls::View*) {
+            return ChoosePercent("Keyboard opacity", {20, 30, 40, 50, 60, 70, 80, 90, 100},
+                                 &StreamSettings::virtual_keyboard_opacity);
         }));
     content_container_->addView(keyboard);
 }

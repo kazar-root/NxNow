@@ -91,6 +91,7 @@ StreamView::StreamView(
     stream_region_ = stream_settings.region;
     is_wow_session_ = nxnow::input::IsWorldOfWarcraft(game_title_);
     controller_layout_ = nxnow::input::ControllerLayoutForGame(game_title_, stream_settings.controller_layout);
+    LoadGameKeyboardLook(stream_settings);
 #if defined(NXNOW_MOBILE)
     // View and Menu (Select and Start) held 4 seconds end the session.
     stream_shortcut_chord_.SetExitHoldMs(4000);
@@ -154,6 +155,9 @@ StreamView::~StreamView() {
     nxnow::mobile::SetStreamWifiLock(false);
 #endif
     SetKeyboardUiBlocked(false);
+    // A size, opacity or place chosen in the game is kept.
+    game_keyboard_.Close();
+    SaveGameKeyboardLook();
     ReleaseRemoteMouseButton();
     ReleasePhysicalInputs();
     RecordLifecycleEvent("destroy");
@@ -162,14 +166,6 @@ StreamView::~StreamView() {
     std::fill(nte_credentials_.password.begin(), nte_credentials_.password.end(), '\0');
     std::fill(nte_text_buffer_.begin(), nte_text_buffer_.end(), '\0');
     std::fill(keyboard_text_.begin(), keyboard_text_.end(), '\0');
-#ifdef __SWITCH__
-    if (active_keyboard_view_ == this)
-        active_keyboard_view_ = nullptr;
-    if (keyboard_launched_) {
-        swkbdInlineClose(&inline_keyboard_);
-        keyboard_launched_ = false;
-    }
-#endif
     brls::Application::getPlatform()->disableScreenDimming(false);
     brls::Application::getPlatform()->getInputManager()->setPointerLock(false);
     StopCloudSessionAsync();
@@ -277,6 +273,7 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         brls::Application::getPlatform()->getInputManager()->updateUnifiedControllerState(&state);
 
         const auto input_now = std::chrono::steady_clock::now();
+        keyboard_view_ = {x, y, width, height};
 #ifdef NXNOW_MOBILE
         // The on-screen controller takes part in every shortcut, like a controller in hand.
         LayoutTouchControls(x, y, width, height);
@@ -361,6 +358,14 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         if (keyboard_close_chord_.Update(state.buttons[brls::BUTTON_RSB], state.buttons[brls::BUTTON_RT],
                 keyboard_visible_))
             HideInlineKeyboard(false);
+        // The purple keyboard types with the controllers while it is open
+        // (and, on the Switch, with a finger on the touchscreen).
+        if (keyboard_visible_)
+            UpdateGameKeyboard(state, input_now);
+#ifndef NXNOW_MOBILE
+        if (keyboard_visible_)
+            UpdateGameKeyboardTouches(input_now);
+#endif
         const bool can_open_keyboard = input_focused_ && !native_keyboard_owns_input && !keyboard_visible_ &&
             !stream_overlay_visible_ && !nte_owned_input && !keyboard_release_guard_ &&
             stream_end_reason_ == nxnow::StreamEndReason::None;
@@ -397,8 +402,8 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
             keyboard_owned_input = keyboard_owned_input || keyboard_visible_;
         }
 #endif
-        // Navigation/confirm/cancel belong exclusively to the native applet.
-        // Its decided-enter/cancel callbacks close it; game shortcuts stay paused.
+        // While the purple keyboard is open, the buttons are its own; Menu
+        // (Plus) sends, View (Minus) closes it; game shortcuts stay paused.
         keyboard_owned_input = keyboard_owned_input || virtual_keyboard_capture_.active();
 
         if (!state.buttons[brls::BUTTON_B])
@@ -612,6 +617,9 @@ void StreamView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         touch_pad_fingers_.clear();
     }
 #endif
+    // Over the game and the on-screen controller.
+    if (stream_end_reason_ == nxnow::StreamEndReason::None)
+        DrawGameKeyboard(vg);
 
     brls::Box::draw(vg, x, y, width, height, style, ctx);
 }

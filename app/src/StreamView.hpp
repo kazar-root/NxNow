@@ -31,11 +31,13 @@
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
+#include "input/game_keyboard.hpp"
+#include <array>
+#include <map>
+#include <set>
 #ifdef NXNOW_MOBILE
 #include "input/shortcut_tap_replay_policy.hpp"
 #include "input/touch_gamepad.hpp"
-#include <map>
-#include <set>
 union SDL_Event;
 #endif
 
@@ -139,7 +141,7 @@ private:
     void DrawNteAutoLoginStatus(NVGcontext* vg, float x, float y, float width, float height,
                                 std::chrono::steady_clock::time_point now);
 #ifdef NXNOW_MOBILE
-    // iPhone, iPad and Android: the on-screen controller and the system
+    // iPhone, iPad and Android: the on-screen controller and the purple
     // keyboard (stream_view_touch.cpp).
     void StartTouchControls(const nxnow::StreamSettings& settings);
     void StopTouchControls();
@@ -159,12 +161,22 @@ private:
     void ReplayShortcutTaps(bool chord, bool held_back, bool game_gets_buttons,
                             std::chrono::steady_clock::time_point now);
 #endif
-#ifdef __SWITCH__
-    static void KeyboardChangedCallback(const char* text, SwkbdChangedStringArg* arg);
-    static void KeyboardEnterCallback(const char* text, SwkbdDecidedEnterArg* arg);
-    static void KeyboardCancelCallback();
-    static StreamView* active_keyboard_view_;
+    // The purple keyboard, on every device (stream_view_keyboard.cpp): the
+    // controllers' buttons, a finger's taps, drawn over the game. Typed keys
+    // go through the usual keyboard path.
+    void LoadGameKeyboardLook(const nxnow::StreamSettings& settings);
+    void ShowGameKeyboard();
+    void UpdateGameKeyboard(const brls::ControllerState& state, std::chrono::steady_clock::time_point now);
+#ifndef NXNOW_MOBILE
+    // The Switch's touchscreen, in handheld mode.
+    void UpdateGameKeyboardTouches(std::chrono::steady_clock::time_point now);
 #endif
+    void ApplyGameKeyboard(nxnow::keyboard::KeyboardAction action, std::vector<nxnow::keyboard::TypedKey>& typed);
+    void DrawGameKeyboard(NVGcontext* vg);
+    // Where the purple keyboard is drawn and its size.
+    nxnow::keyboard::KeyboardArea GameKeyboardArea() const;
+    // A size, an opacity or a place changed in the game becomes the setting's.
+    void SaveGameKeyboardLook();
 
     enum class SessionLimitNotice {
         None,
@@ -270,11 +282,23 @@ private:
     bool suppress_b_until_release_ = false;
     bool keyboard_release_guard_ = false;
     bool keyboard_visible_ = false;
-    bool keyboard_launched_ = false;
     std::string keyboard_text_;
-#ifdef __SWITCH__
-    SwkbdInline inline_keyboard_ {};
-#endif
+    nxnow::keyboard::GameKeyboard game_keyboard_;
+    // Settings › Virtual keyboard: its size and opacity, 0.4 to 1 and 0.2 to
+    // 1; its place is the keyboard's, also saved.
+    float game_keyboard_scale_ = 1.0f;
+    float game_keyboard_opacity_ = 1.0f;
+    bool game_keyboard_look_changed_ = false;
+    // Until when the hint shows the size or the opacity just chosen.
+    std::chrono::steady_clock::time_point game_keyboard_look_shown_until_ {};
+    bool game_keyboard_size_shown_ = false;
+    // The view it is drawn in, this frame: x, y, width and height.
+    std::array<float, 4> keyboard_view_ {};
+    // Fingers that landed on the keyboard: neither the controller's nor the game's.
+    std::set<int> keyboard_fingers_;
+    // Switch: where each finger on the screen was last (those beside the
+    // keyboard too, so that they never become its touches).
+    std::map<int, std::array<float, 2>> keyboard_touches_;
 #ifdef NXNOW_MOBILE
     nxnow::touch::TouchGamepad touch_pad_;
     // Settings › Advanced options: off, nothing of the controller shows.
@@ -302,7 +326,6 @@ private:
     bool mobile_events_subscribed_ = false;
     brls::Event<SDL_Event*>::Subscription mobile_event_subscription_ {};
     brls::Event<brls::KeyState>::Subscription mobile_key_subscription_ {};
-    bool mobile_keyboard_shown_ = false;
 #endif
     nxnow::input::ControllerAssignments controller_assignments_;
     std::array<brls::ControllerState, nxnow::input::kRemoteControllerCount>

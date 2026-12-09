@@ -41,7 +41,7 @@ int main()
         "Display FPS", "Packet loss", "Cancel launch", "Loading game description...", "Enter"})
         assert(nxnow::Tr(key) != key);
     assert(nxnow::TrFormat("Account connected: {0}", {"Player"}) == "Compte connecté : Player");
-    assert(nxnow::Tr("A/B and X/Y are automatically swapped only in World of Warcraft to play with Blizzard's official controller module. Other games keep the mapping selected in Settings.") ==
-           "A/B et X/Y sont automatiquement inversés uniquement dans World of Warcraft pour jouer avec le module manette officiel de Blizzard. Les autres jeux conservent le mapping choisi dans les paramètres.");
+    assert(nxnow::Tr("Swap A/B and X/Y, in Settings, applies to every game, World of Warcraft included.") ==
+           "Inverser A/B et X/Y, dans les réglages, s’applique à tous les jeux, World of Warcraft compris.");
     return 0;
 }

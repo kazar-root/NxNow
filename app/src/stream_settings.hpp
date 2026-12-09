@@ -49,8 +49,9 @@ struct StreamSettings
     std::string keyboard_layout = "auto";
     // iPhone, iPad and Android: the on-screen controller, as its editor
     // leaves it (size and opacities in percent, places of its parts). Off,
-    // nothing of it shows. The virtual keyboard is the system's; its « ABC »
-    // button sits beside the controller's show/hide button.
+    // nothing of it shows. The virtual keyboard is LunaONE's purple one
+    // (size and opacity in percent); its « ABC » button sits beside the
+    // controller's show/hide button.
     bool touch_controls = true;
     bool virtual_keyboard = true;
     bool keyboard_button = true;
@@ -61,6 +62,12 @@ struct StreamSettings
     int touch_opacity = 60;
     int touch_toggle_opacity = 60;
     int keyboard_button_opacity = 60;
+    int virtual_keyboard_size = 100;
+    int virtual_keyboard_opacity = 100;
+    // Where a long press put the purple keyboard, in % of the room around it:
+    // 0 left to 100 right, 0 top to 100 bottom.
+    int virtual_keyboard_x = 50;
+    int virtual_keyboard_y = 100;
     std::string touch_layout;
 
     bool operator==(const StreamSettings&) const = default;

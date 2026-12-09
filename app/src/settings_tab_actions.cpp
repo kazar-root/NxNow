@@ -594,14 +594,6 @@ bool SettingsTab::ToggleAudio(brls::View* view)
     return true;
 }
 
-#if defined(NXNOW_MOBILE)
-bool SettingsTab::ToggleOption(bool StreamSettings::*option)
-{
-    draft_settings_.*option = !(draft_settings_.*option);
-    MarkDirty();
-    return true;
-}
-
 bool SettingsTab::ChoosePercent(const std::string& title, std::vector<int> values, int StreamSettings::*option)
 {
     std::vector<std::string> labels;
@@ -621,6 +613,14 @@ bool SettingsTab::ChoosePercent(const std::string& title, std::vector<int> value
             MarkDirty();
         }, selected);
     brls::Application::pushActivity(new brls::Activity(dropdown));
+    return true;
+}
+
+#if defined(NXNOW_MOBILE)
+bool SettingsTab::ToggleOption(bool StreamSettings::*option)
+{
+    draft_settings_.*option = !(draft_settings_.*option);
+    MarkDirty();
     return true;
 }
 
