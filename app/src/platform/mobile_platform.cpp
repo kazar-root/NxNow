@@ -245,6 +245,45 @@ void SetStreamWifiLock(bool held)
 #endif
 }
 
+#if defined(__ANDROID__)
+NetworkConnectionInfo ReadNetworkConnection()
+{
+    // NxNowActivity.connectionInfo (app/android/java): {type, bars}.
+    NetworkConnectionInfo info;
+    auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (!env || !activity)
+        return info;
+    jclass type = env->GetObjectClass(activity);
+    const jmethodID method = type ? env->GetStaticMethodID(type, "connectionInfo", "()[I") : nullptr;
+    auto values = method ? static_cast<jintArray>(env->CallStaticObjectMethod(type, method)) : nullptr;
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionClear();
+        values = nullptr;
+    }
+    jint read[2] {0, -1};
+    if (values && env->GetArrayLength(values) >= 2)
+        env->GetIntArrayRegion(values, 0, 2, read);
+    if (values)
+        env->DeleteLocalRef(values);
+    if (type)
+        env->DeleteLocalRef(type);
+    env->DeleteLocalRef(activity);
+    switch (read[0])
+    {
+    case -1: info.connected = false; break;
+    case 1: info.type = NetworkConnectionType::Wifi; break;
+    case 2: info.type = NetworkConnectionType::Ethernet; break;
+    case 3: info.type = NetworkConnectionType::Cellular; break;
+    default: break;
+    }
+    if (info.type == NetworkConnectionType::Wifi || info.type == NetworkConnectionType::Cellular)
+        info.signal_strength = std::clamp(static_cast<int>(read[1]), -1, 3);
+    return info;
+}
+#endif
+
 bool DecodesInHardware(video::VideoCodec codec)
 {
 #if defined(PLATFORM_IOS)

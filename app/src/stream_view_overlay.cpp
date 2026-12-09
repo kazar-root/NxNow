@@ -274,6 +274,8 @@ void StreamView::DrawStreamOverlay(
             sample.network = "Ethernet";
         else if (network_info_.type == nxnow::NetworkConnectionType::Wifi)
             sample.network = nxnow::network::WifiBandLabel(network_info_.wifi_band);
+        else if (network_info_.type == nxnow::NetworkConnectionType::Cellular)
+            sample.network = network_info_.radio.empty() ? "Mobile" : network_info_.radio;
         sample.incoming_fps = incoming_fps_;
         sample.decoded_fps = decoded_fps_;
         sample.presented_fps = presented_fps_;

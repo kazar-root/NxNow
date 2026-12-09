@@ -2,8 +2,14 @@
 package io.github.kazar_root.nxnow;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.telephony.SignalStrength;
+import android.telephony.TelephonyManager;
 import android.util.Log;
 
 import org.libsdl.app.SDL;
@@ -51,5 +57,67 @@ public class NxNowActivity extends SDLActivity {
         } catch (RuntimeException error) {
             Log.w("NxNow", "Wi-Fi lock: " + error);
         }
+    }
+
+    // NxNow's top bar asks for this once a second (any thread):
+    // {type, bars}. Type: -1 offline, 0 unknown, 1 Wi-Fi, 2 Ethernet,
+    // 3 mobile. Bars: 0 to 3, or -1 when unknown.
+    @SuppressWarnings("deprecation")
+    public static int[] connectionInfo() {
+        int[] info = {0, -1};
+        try {
+            Context context = SDL.getContext().getApplicationContext();
+            ConnectivityManager connectivity =
+                (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (connectivity == null)
+                return info;
+            Network network = connectivity.getActiveNetwork();
+            NetworkCapabilities capabilities = network != null ? connectivity.getNetworkCapabilities(network) : null;
+            if (capabilities == null) {
+                info[0] = -1;
+                return info;
+            }
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+                info[0] = 2;
+            } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                info[0] = 1;
+                int rssi = Integer.MIN_VALUE;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                    rssi = capabilities.getSignalStrength();
+                if (rssi == Integer.MIN_VALUE) {
+                    WifiManager wifi = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
+                    WifiInfo connection = wifi != null ? wifi.getConnectionInfo() : null;
+                    if (connection != null)
+                        rssi = connection.getRssi();
+                }
+                info[1] = wifiBars(rssi);
+            } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                info[0] = 3;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    TelephonyManager telephony =
+                        (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
+                    SignalStrength signal = telephony != null ? telephony.getSignalStrength() : null;
+                    // Android's levels 0 to 4, on three bars.
+                    if (signal != null)
+                        info[1] = Math.min(3, (signal.getLevel() * 3 + 3) / 4);
+                }
+            }
+        } catch (RuntimeException error) {
+            // No network service or no permission: the type alone.
+        }
+        return info;
+    }
+
+    // Bars from the RSSI: -60 dBm or more is full, under -80 dBm none.
+    private static int wifiBars(int rssi) {
+        if (rssi == Integer.MIN_VALUE || rssi >= 0 || rssi <= -127)
+            return -1;
+        if (rssi >= -60)
+            return 3;
+        if (rssi >= -70)
+            return 2;
+        if (rssi >= -80)
+            return 1;
+        return 0;
     }
 }

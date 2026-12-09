@@ -331,7 +331,7 @@ bool SaveNteCredentials(const NteCredentials&) { return false; }
 bool ClearNteCredentials() { return true; }
 std::string NteCredentialsPath() { return {}; }
 NetworkConnectionInfo NetworkUtils::GetConnectionInfo()
-{ return {true, NetworkConnectionType::Wifi, network::WifiBand::Ghz5, 3}; }
+{ return {true, NetworkConnectionType::Wifi, network::WifiBand::Ghz5, 3, {}}; }
 namespace shortcut
 {
 const std::string& ExecutablePath() { static const std::string path = "fixture://NXNow.nro"; return path; }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "network_utils.hpp"
 #include "stream/video_codec_choice.hpp"
 
 // iPhone, iPad and Android support. Only built when NXNOW_MOBILE is defined.
@@ -58,5 +59,11 @@ void SetStreamWifiLock(bool held);
 // Whether the video chip decodes this codec (VideoToolbox on iPhone and
 // iPad). AV1 needs an A17 Pro, an M3 or newer.
 bool DecodesInHardware(video::VideoCodec codec);
+
+// The network in use: Wi-Fi, mobile or Ethernet, with the signal's bars when
+// the system gives them, and on iPhone the mobile generation ("5G", "4G")
+// (ios_network.mm). Any thread; on iPhone and iPad the bars are read again
+// from the main thread only.
+NetworkConnectionInfo ReadNetworkConnection();
 
 } // namespace nxnow::mobile

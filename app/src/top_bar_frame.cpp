@@ -60,14 +60,21 @@ class SystemStatusView final : public brls::View
         if (!network_.connected) network = Tr("Offline");
         else if (network_.type == NetworkConnectionType::Ethernet) network = "LAN";
         else if (network_.type == NetworkConnectionType::Wifi) network = "Wi-Fi";
-        for (int bar = 0; bar < 3; ++bar)
+        else if (network_.type == NetworkConnectionType::Cellular)
+            network = network_.radio.empty() ? Tr("Mobile") : network_.radio;
+        // Wi-Fi or mobile without a known strength (iPhone, iPad): its name
+        // alone, rather than bars that would look like no signal.
+        const bool wireless = network_.type == NetworkConnectionType::Wifi ||
+                              network_.type == NetworkConnectionType::Cellular;
+        const bool bars = !network_.connected || !wireless || network_.signal_strength >= 0;
+        for (int bar = 0; bars && bar < 3; ++bar)
         {
             const bool lit = network_.connected && (network_.type == NetworkConnectionType::Ethernet ||
-                (network_.type == NetworkConnectionType::Wifi && network_.wifi_strength >= bar + 1));
+                (wireless && network_.signal_strength >= bar + 1));
             nvgBeginPath(vg); nvgRoundedRect(vg, x + 179 + bar * 5, y + 29 - bar * 4, 3, 4 + bar * 4, 1);
             nvgFillColor(vg, ui::Opacity(ui::Text(), lit ? 1 : 0.25f)); nvgFill(vg);
         }
-        nvgFillColor(vg, ui::Text()); nvgText(vg, x + 204, y + h / 2, network.c_str(), nullptr);
+        nvgFillColor(vg, ui::Text()); nvgText(vg, x + (bars ? 204 : 179), y + h / 2, network.c_str(), nullptr);
         const auto& session = AppState::Instance().session();
         if (session)
         {

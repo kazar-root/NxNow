@@ -95,6 +95,11 @@ file(GLOB_RECURSE NXNOW_SOURCES CONFIGURE_DEPENDS app/src/*.cpp app/src/*.c)
 # Switch-only: Deko3D and Vulkan renderers, libnx shims, FFmpeg's dav1d stubs.
 list(FILTER NXNOW_SOURCES EXCLUDE REGEX "/app/src/stream/(deko3d|vulkan)/")
 list(FILTER NXNOW_SOURCES EXCLUDE REGEX "/app/src/(switch_wrapper_compat\\.c|stream/ffmpeg/dav1d_stubs\\.c)$")
+if (PLATFORM_IOS)
+    # UIKit, Network.framework and CoreTelephony (Objective-C++).
+    file(GLOB_RECURSE NXNOW_IOS_SOURCES CONFIGURE_DEPENDS app/src/*.mm)
+    list(APPEND NXNOW_SOURCES ${NXNOW_IOS_SOURCES})
+endif ()
 
 if (PLATFORM_IOS)
     set(NXNOW_IOS_ASSETS "${CMAKE_SOURCE_DIR}/app/ios/Assets.xcassets")
@@ -162,7 +167,10 @@ if (PLATFORM_IOS)
         "-framework CoreMedia"
         "-framework CoreVideo"
         "-framework CoreFoundation"
-        "-framework OpenGLES")
+        "-framework OpenGLES"
+        "-framework Network"
+        "-framework CoreTelephony"
+        "-framework UIKit")
 elseif (PLATFORM_ANDROID)
     target_link_libraries(NxNow PRIVATE android log GLESv3 EGL mediandk dl m)
     # Unused code out; SDL_main and Borealis's JNI_OnLoad stay exported.

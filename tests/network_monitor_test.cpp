@@ -25,7 +25,7 @@ void TestInitialSnapshot() {
     assert(snapshot.connection_info.connected);
     assert(snapshot.connection_info.type == nxnow::NetworkConnectionType::Unknown);
     assert(snapshot.connection_info.wifi_band == nxnow::network::WifiBand::Unknown);
-    assert(snapshot.connection_info.wifi_strength == -1);
+    assert(snapshot.connection_info.signal_strength == -1);
     monitor.stop();
     monitor.stop();
 }
@@ -46,7 +46,7 @@ void TestPollingAndNonfatalUnknownResults() {
             if (!unknown.load()) {
                 info.type = nxnow::NetworkConnectionType::Wifi;
                 info.wifi_band = nxnow::network::WifiBand::Ghz5;
-                info.wifi_strength = 3;
+                info.signal_strength = 3;
             }
             return info;
         },

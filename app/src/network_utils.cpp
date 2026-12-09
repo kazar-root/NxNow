@@ -6,6 +6,10 @@
 
 #include "network_utils.hpp"
 
+#if defined(NXNOW_MOBILE)
+#include "platform/mobile_platform.hpp"
+#endif
+
 #ifdef __SWITCH__
 #include <switch.h>
 #include <net/if.h>
@@ -165,7 +169,7 @@ NetworkConnectionInfo NetworkUtils::GetConnectionInfo() {
         return info; // Unknown service state must not terminate a healthy stream.
 
     info.connected = status == NifmInternetConnectionStatus_Connected;
-    info.wifi_strength = static_cast<int>(std::min<u32>(strength, 3));
+    info.signal_strength = static_cast<int>(std::min<u32>(strength, 3));
     if (type == NifmInternetConnectionType_WiFi) {
         info.type = NetworkConnectionType::Wifi;
         if (info.connected) {
@@ -175,8 +179,10 @@ NetworkConnectionInfo NetworkUtils::GetConnectionInfo() {
         }
     } else if (type == NifmInternetConnectionType_Ethernet) {
         info.type = NetworkConnectionType::Ethernet;
-        info.wifi_strength = -1;
+        info.signal_strength = -1;
     }
+#elif defined(NXNOW_MOBILE)
+    info = mobile::ReadNetworkConnection();
 #endif
     return info;
 }

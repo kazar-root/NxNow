@@ -2,7 +2,7 @@
 
 <img src="resources/icon/nxnow-logo-original.png" alt="NxNow logo" width="240" />
 
-# V0.2i NxNow
+# V0.2j NxNow
 
 ### Your PC games. Your Nintendo Switch. Anywhere.
 
@@ -19,6 +19,17 @@ Beautiful design · Multilingual experience · Controller-first navigation · Cl
 </div>
 
 ---
+
+## What's new in v0.2j
+
+**Your network in the top bar, on phones, tablets and TVs.** Before, the library's top bar showed grey bars and a dash on iPhone, iPad, Android and Google TV. It now shows **Wi-Fi**, **LAN** or the mobile network (**5G**, **4G**…), with the signal's bars.
+
+- **On Android and Google TV**, the bars show the Wi-Fi or mobile signal strength.
+- **On iPhone and iPad**, the bars come from iOS's own status bar. Apple gives apps no signal strength, so if your iOS doesn't provide the bars, only the network's name is shown.
+
+Switch and Switch 2 are unchanged. **The application identifies this release as 0.2.9 on every device.**
+
+> **Have fun!**
 
 ## What's new in v0.2i
 
